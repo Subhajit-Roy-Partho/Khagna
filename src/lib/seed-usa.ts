@@ -19,19 +19,27 @@ export async function seedUsaCards(): Promise<SeedResult> {
   let bensKept = 0;
   for (const c of USA_CARDS) {
     const ex = (
-      await db.execute({ sql: "SELECT id, bank_website FROM cards WHERE name=? AND bank=? LIMIT 1", args: [c.name, c.bank] })
-    ).rows[0] as unknown as { id: number; bank_website: string } | undefined;
+      await db.execute({ sql: "SELECT id, bank_website, apply_url, customer_care, fraud_number FROM cards WHERE name=? AND bank=? LIMIT 1", args: [c.name, c.bank] })
+    ).rows[0] as unknown as { id: number; bank_website: string; apply_url: string; customer_care: string; fraud_number: string } | undefined;
     let id: number;
     if (ex) {
       id = Number(ex.id);
       cardsKept++;
-      if (!ex.bank_website && c.bank_website) {
-        await db.execute({ sql: "UPDATE cards SET bank_website=? WHERE id=?", args: [c.bank_website, id] });
+      // backfill blank fields only: never overwrite what a user typed or edited
+      for (const [col, val] of [
+        ["bank_website", c.bank_website],
+        ["apply_url", c.apply_url],
+        ["customer_care", c.customer_care ?? ""],
+        ["fraud_number", c.fraud_number ?? ""],
+      ] as const) {
+        if (!(ex as unknown as Record<string, string>)[col] && val) {
+          await db.execute({ sql: `UPDATE cards SET ${col}=? WHERE id=?`, args: [val, id] });
+        }
       }
     } else {
       const r = await db.execute({
         sql: "INSERT INTO cards (name, bank, image_url, annual_fee, rating, apply_url, customer_care, fraud_number, bank_website) VALUES (?,?,?,?,?,?,?,?,?)",
-        args: [c.name, c.bank, c.image_url, c.annual_fee, c.rating, c.apply_url, "", "", c.bank_website],
+        args: [c.name, c.bank, c.image_url, c.annual_fee, c.rating, c.apply_url, c.customer_care ?? "", c.fraud_number ?? "", c.bank_website],
       });
       id = Number(r.lastInsertRowid);
       cardsAdded++;

@@ -1,95 +1,80 @@
-"use client";
-import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
-import Reveal from "@/components/Reveal";
+import Link from "next/link";
+import {
+  ArrowRight, BadgeCheck, CreditCard, Fuel, Globe, Pill, Plane, ShoppingBasket, ShoppingCart, Smartphone, Store, Utensils, WifiOff,
+  type LucideIcon,
+} from "lucide-react";
 
-const Hero3D = dynamic(() => import("@/components/Hero3D"), {
-  ssr: false,
-  loading: () => (
-    <div className="grid h-full min-h-[280px] place-items-center text-emerald-200/70">
-      <div className="h-10 w-10 animate-spin rounded-full border-2 border-emerald-300 border-t-transparent" />
-    </div>
-  ),
-});
+const LAUNCH: { cat: string; label: string; Icon: LucideIcon }[] = [
+  { cat: "grocery", label: "Groceries", Icon: ShoppingCart },
+  { cat: "dining", label: "Dining", Icon: Utensils },
+  { cat: "fuel", label: "Gas & EV", Icon: Fuel },
+  { cat: "travel", label: "Travel", Icon: Plane },
+  { cat: "online", label: "Online", Icon: Globe },
+  { cat: "pharmacy", label: "Drugstore", Icon: Pill },
+];
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  show: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.6, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] as const },
-  }),
-};
+const POPULAR = [
+  ["costco", "Costco"], ["target", "Target"], ["walmart", "Walmart"], ["frys", "Fry's"],
+  ["whole-foods", "Whole Foods"], ["amazon-fresh", "Amazon"], ["coffee", "Coffee"], ["delta", "Delta"],
+];
 
-const CITIES = ["Kolkata", "Dubai", "Chicago", "Delhi", "Mumbai", "Doha", "Sharjah", "New York", "Riyadh", "Houston"];
+const FEATURES: { Icon: LucideIcon; title: string; desc: string; href: string; cta: string }[] = [
+  { Icon: CreditCard, title: "Card finder", desc: "Pick a store or category and see which card pays the most there, with the yearly value after fees.", href: "/cards", cta: "Find my card" },
+  { Icon: Store, title: "Store prices", desc: "The same item across nearby stores and online, normalised to your unit, with distance and stock.", href: "/stores", cta: "Compare stores" },
+  { Icon: ShoppingBasket, title: "Basket optimizer", desc: "List several items and get the cheapest store mix, weighing travel against savings.", href: "/basket", cta: "Plan a trip" },
+];
+
+const STEPS = [
+  ["1", "Choose where you pay", "A category, a store, or just search. No account needed."],
+  ["2", "See the best card", "Every catalogued card is ranked by what it earns at that merchant."],
+  ["3", "Pay and keep the reward", "Mark the cards you own and Khagna shows the best one in your wallet."],
+];
 
 export default function Home() {
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-10 md:gap-14">
       {/* ---------- HERO ---------- */}
-      <section className="hero-mesh relative overflow-hidden rounded-3xl text-white shadow-2xl shadow-emerald-950/40">
-        <div className="blob absolute -left-20 top-10 h-72 w-72 rounded-full bg-emerald-400" />
-        <div className="blob absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-cyan-400" style={{ animationDelay: "-6s" }} />
-        <div className="relative grid gap-6 p-6 md:grid-cols-2 md:p-10">
-          <div className="flex flex-col justify-center">
-            <motion.div variants={fadeUp} initial="hidden" animate="show" custom={0}>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur">
-                <span className="pulse-dot h-2 w-2 rounded-full bg-emerald-400" />
-                Live price intelligence · no AI needed
-              </span>
-            </motion.div>
-            <motion.h1
-              variants={fadeUp} initial="hidden" animate="show" custom={1}
-              className="mt-4 text-3xl font-black leading-tight md:text-5xl"
-            >
-              Pay the <span className="gradient-text">least</span>,
-              <br />every single time.
-            </motion.h1>
-            <motion.p variants={fadeUp} initial="hidden" animate="show" custom={2} className="mt-3 max-w-xl text-sm text-emerald-50/85 md:text-base">
-              Same product, many shops, no price tags? Khagna lists each item once —
-              then compares availability, price (kg / lb / oz / piece), quality and
-              distance across stores near you <em>and</em> online. Plus the credit
-              card that pays you back the most.
-            </motion.p>
-            <motion.div variants={fadeUp} initial="hidden" animate="show" custom={3} className="mt-6 flex flex-wrap gap-3">
-              <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.96 }} href="/stores" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-emerald-900 shadow-xl">
-                Find cheapest grocery →
-              </motion.a>
-              <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.96 }} href="/basket" className="rounded-full border border-white/40 bg-white/10 px-6 py-3 text-sm font-semibold backdrop-blur">
-                Optimize my basket
-              </motion.a>
-              <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.96 }} href="/cards" className="rounded-full border border-white/40 bg-white/10 px-6 py-3 text-sm font-semibold backdrop-blur">
-                Best card for this shop
-              </motion.a>
-            </motion.div>
-            <motion.div variants={fadeUp} initial="hidden" animate="show" custom={4} className="mt-6 flex gap-6 text-center">
-              {[
-                ["5+", "units compared"],
-                ["2×", "store + online"],
-                ["#1", "card match"],
-              ].map(([n, l]) => (
-                <div key={l}>
-                  <div className="text-2xl font-black">{n}</div>
-                  <div className="text-[11px] uppercase tracking-wider text-emerald-100/70">{l}</div>
-                </div>
-              ))}
-            </motion.div>
+      <section className="hero-grid -mx-4 rounded-none border-b border-line px-4 pb-10 pt-4 md:mx-0 md:rounded-2xl md:border md:bg-white md:px-10 md:py-14">
+        <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <span className="badge badge-brand">Price and card intelligence</span>
+            <h1 className="mt-4 text-[2rem] font-bold leading-[1.1] tracking-tight text-ink md:text-5xl">
+              Pay less at the shelf.<br className="hidden sm:block" /> Earn more at the register.
+            </h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-soft">
+              Khagna compares grocery prices across local stores and online, then tells you which credit card earns the most
+              for the exact place you&apos;re paying.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/cards" className="btn btn-primary h-11 px-5">Find the best card <ArrowRight size={16} aria-hidden /></Link>
+              <Link href="/stores" className="btn btn-secondary h-11 px-5">Compare store prices</Link>
+            </div>
+            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-mute">
+              <li className="flex items-center gap-1.5"><BadgeCheck size={16} className="text-brand" aria-hidden /> Free, no sign-up to browse</li>
+              <li className="flex items-center gap-1.5"><Smartphone size={16} className="text-brand" aria-hidden /> Installable on your phone</li>
+              <li className="flex items-center gap-1.5"><WifiOff size={16} className="text-brand" aria-hidden /> Works offline</li>
+            </ul>
           </div>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            className="min-h-[280px] md:min-h-[380px]"
-          >
-            <Hero3D />
-          </motion.div>
-        </div>
-        {/* city marquee */}
-        <div className="relative border-t border-white/10 bg-black/20 py-2.5 backdrop-blur">
-          <div className="flex overflow-hidden">
-            <div className="marquee-track flex shrink-0 gap-8 pr-8 text-xs font-semibold uppercase tracking-widest text-emerald-100/80">
-              {[...CITIES, ...CITIES].map((c, i) => (
-                <span key={i} className="whitespace-nowrap">📍 {c}</span>
+
+          {/* quick launcher into the card finder */}
+          <div className="surface surface-pad shadow-md">
+            <p className="section-title">Where are you paying?</p>
+            <p className="page-sub">Tap one to see the best card.</p>
+            <div className="mt-4 grid grid-cols-3 gap-2.5">
+              {LAUNCH.map(({ cat, label, Icon }) => (
+                <Link
+                  key={cat} href={`/cards?cat=${cat}`}
+                  className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-[13px] font-medium text-ink-soft transition hover:border-brand hover:bg-brand-soft hover:text-brand-strong"
+                >
+                  <Icon size={22} aria-hidden />
+                  {label}
+                </Link>
+              ))}
+            </div>
+            <p className="eyebrow mt-5">Popular stores</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {POPULAR.map(([id, name]) => (
+                <Link key={id} href={`/cards?store=${id}`} className="chip">{name}</Link>
               ))}
             </div>
           </div>
@@ -97,54 +82,37 @@ export default function Home() {
       </section>
 
       {/* ---------- FEATURES ---------- */}
-      <section className="grid gap-4 md:grid-cols-3">
-        {[
-          { icon: "🛒", title: "Store smarts", desc: "Location + radius map, per-unit converter, distance, quality & stock flags, online vs offline.", href: "/stores", cta: "Compare stores" },
-          { icon: "🧺", title: "Basket optimizer", desc: "List many items — Khagna finds the cheapest store mix with the least travel.", href: "/basket", cta: "Plan my trip" },
-          { icon: "💳", title: "Card matcher", desc: "Every benefit catalogued. Search a category or place → best card instantly.", href: "/cards", cta: "Match my card" },
-        ].map((f, i) => (
-          <Reveal key={f.title} delay={i * 0.1}>
-            <div className="card-lift h-full rounded-3xl border border-emerald-100 bg-white p-6">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-2xl shadow-lg shadow-emerald-500/25">
-                {f.icon}
-              </div>
-              <h2 className="mt-4 text-lg font-extrabold">{f.title}</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-gray-600">{f.desc}</p>
-              <a href={f.href} className="mt-4 inline-block text-sm font-bold text-emerald-700 hover:gap-2">
-                {f.cta} →
-              </a>
-            </div>
-          </Reveal>
-        ))}
+      <section aria-labelledby="features" className="grid gap-4">
+        <h2 id="features" className="sr-only">What Khagna does</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {FEATURES.map(({ Icon, title, desc, href, cta }) => (
+            <Link key={title} href={href} className="surface surface-pad surface-hover group flex flex-col">
+              <span className="icon-tile"><Icon size={18} aria-hidden /></span>
+              <h3 className="mt-4 text-base font-semibold">{title}</h3>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-soft">{desc}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-strong">
+                {cta} <ArrowRight size={15} className="transition group-hover:translate-x-0.5" aria-hidden />
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* ---------- HOW IT WORKS ---------- */}
-      <Reveal>
-        <section className="grid gap-4 rounded-3xl border border-emerald-100 bg-white p-6 md:grid-cols-3 md:p-8">
-          {[
-            ["01", "Search once", "Type in English, বাংলা, or a nickname — e.g. basmati, মসুর, ilish."],
-            ["02", "Compare fairly", "Everything normalized to your unit. Scraped 🤖 prices rank above manual 👤 ones."],
-            ["03", "Shop & save", "See distance, pick fewest stops, pay with the card that earns most back."],
-          ].map(([n, t, d]) => (
-            <div key={n} className="flex gap-3">
-              <span className="gradient-text text-3xl font-black">{n}</span>
+      <section aria-labelledby="how" className="surface surface-pad md:p-8">
+        <h2 id="how" className="section-title">How it works</h2>
+        <ol className="mt-5 grid gap-6 md:grid-cols-3">
+          {STEPS.map(([n, t, d]) => (
+            <li key={n} className="flex gap-3">
+              <span className="tnum grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white">{n}</span>
               <div>
-                <h3 className="font-bold">{t}</h3>
-                <p className="mt-1 text-sm text-gray-600">{d}</p>
+                <h3 className="text-sm font-semibold">{t}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{d}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </section>
-      </Reveal>
-
-      <Reveal>
-        <section className="rounded-3xl bg-zinc-900 p-6 text-sm leading-relaxed text-zinc-300 md:p-8">
-          <b className="text-white">Always fresh:</b> the server scraper (<code className="rounded bg-white/10 px-1.5 py-0.5 text-emerald-300">/api/scrape</code>,{" "}
-          <code className="rounded bg-white/10 px-1.5 py-0.5 text-emerald-300">scripts/scraper.ts</code>) refreshes
-          prices automatically and <b className="text-white">wins over manual edits</b>. Corrections made within
-          7 days of a fresh scrape are queued for review in the dashboard.
-        </section>
-      </Reveal>
+        </ol>
+      </section>
     </div>
   );
 }

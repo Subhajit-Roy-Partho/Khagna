@@ -155,13 +155,15 @@ const DOM_SELECTORS: Record<RetailerId, { card: string; name: string; price: str
     img: "img",
     link: "a",
   },
+  // Fry's/Kroger markup changed in late 2026 (product-card-* / cart-page-item-* test ids are
+  // gone); the current "citrus" card is first, the old selectors stay as fallbacks.
   frys: {
-    card: '[data-testid^="product-card-"]',
-    name: '[data-testid="cart-page-item-description"]',
-    price: '[data-testid="product-item-unit-price"]',
-    img: '[data-testid="product-image-loaded"], img',
+    card: '[data-testid^="default-product-card-"], [data-testid^="product-card-"]',
+    name: '[data-testid="product-description"], [data-testid="cart-page-item-description"]',
+    price: '.citrus-Price--current-price, [data-testid="product-item-unit-price"]',
+    img: '[data-testid="product-image"], [data-testid="product-image-loaded"], img',
     link: 'a[href^="/p/"]',
-    unitprice: '[data-testid="product-item-sizing"]',
+    unitprice: '[data-testid="product-price-equivalized-unit-price"], [data-testid="product-item-sizing"]',
   },
   target: {
     // Direct fetch is PerimeterX-walled; kept for type-completeness.

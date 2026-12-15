@@ -7,9 +7,10 @@
 // where the issuer URL was directly confirmed, otherwise "".
 //
 // `bank_website` holds the issuer's homepage (confident domains only).
-// `customer_care` / `fraud_number` are intentionally left "" in seed data —
-// phone numbers change and misdialing is worse than blank; cardholders add
-// them per-card from the card dashboard (card detail page).
+// `customer_care` / `fraud_number` are filled ONLY when the number was read off
+// an issuer-domain page and re-verified (scripts/verify-card-contacts.py); every
+// other card stays "" — a wrong phone number is worse than a blank one, and
+// cardholders can add them per card from the card detail page.
 //
 // Conventions (must match the /cards scoring in src/app/api/cards/route.ts):
 // - category: grocery | dining | travel | fuel | online | pharmacy | other
@@ -36,10 +37,14 @@ export type UsaCard = {
   rating: number;
   apply_url: string;
   bank_website: string;
+  /** cardmember service line, only set when confirmed on an issuer-domain page */
+  customer_care?: string;
+  /** lost / stolen / fraud line, only set when confirmed on an issuer-domain page */
+  fraud_number?: string;
   benefits: UsaCardBenefit[];
 };
 
-export const USA_CARDS_REFRESHED = "2026-09-27";
+export const USA_CARDS_REFRESHED = "2026-12-15";
 
 export const USA_CARDS: UsaCard[] = [
   {
@@ -50,6 +55,8 @@ export const USA_CARDS: UsaCard[] = [
     rating: 4.8,
     apply_url: "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 6, reward_type: "cashback", cap: "up to $6,000/yr, then 1%", description: "6% cash back at U.S. supermarkets (excludes superstores & warehouse clubs)" },
       { category: "online", merchant_place: "any", reward_rate: 6, reward_type: "cashback", cap: "", description: "6% cash back on select U.S. streaming subscriptions" },
@@ -63,8 +70,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.6,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "cashback", cap: "up to $6,000/yr per category, then 1%", description: "3% cash back at U.S. supermarkets" },
       { category: "online", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "up to $6,000/yr, then 1%", description: "3% cash back on U.S. online retail purchases" },
@@ -80,6 +89,8 @@ export const USA_CARDS: UsaCard[] = [
     rating: 4.3,
     apply_url: "",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 2, reward_type: "points", cap: "up to $6,000/yr, then 1x; +20% bonus in months with 20+ transactions", description: "2x Membership Rewards points at U.S. supermarkets" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1x points on all other purchases" },
@@ -91,8 +102,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 325,
     rating: 4.7,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/gold-card/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 4, reward_type: "points", cap: "up to $25,000/yr, then 1x", description: "4x Membership Rewards points at U.S. supermarkets" },
       { category: "dining", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "", description: "4x points at restaurants worldwide" },
@@ -106,8 +119,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 895,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/platinum/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "travel", merchant_place: "airlines", reward_rate: 5, reward_type: "points", cap: "flights direct or via Amex Travel, up to $500k/yr", description: "5x Membership Rewards points on flights" },
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "prepaid hotels via Amex Travel", description: "5x points on prepaid hotels" },
@@ -120,8 +135,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 150,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 6, reward_type: "points", cap: "U.S. supermarkets; $0 intro annual fee year 1, then $150", description: "6x Hilton Honors points at U.S. supermarkets" },
       { category: "dining", merchant_place: "any", reward_rate: 6, reward_type: "points", cap: "U.S. restaurants", description: "6x points at U.S. restaurants" },
@@ -137,8 +154,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.2,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/hilton-honors/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 5, reward_type: "points", cap: "U.S. supermarkets", description: "5x Hilton Honors points at U.S. supermarkets" },
       { category: "dining", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "U.S. restaurants", description: "5x points at U.S. restaurants" },
@@ -153,8 +172,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 150,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 2, reward_type: "miles", cap: "$0 intro annual fee year 1, then $150", description: "2x Delta miles at U.S. supermarkets" },
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "", description: "2x miles at restaurants" },
@@ -168,8 +189,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.0,
-    apply_url: "",
+    apply_url: "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/",
     bank_website: "https://americanexpress.com",
+    customer_care: "1-800-528-4800",
+    fraud_number: "1-800-528-4800",
     benefits: [
       { category: "travel", merchant_place: "airlines", reward_rate: 2, reward_type: "miles", cap: "Delta purchases directly", description: "2x Delta miles on Delta purchases" },
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "", description: "2x miles at restaurants" },
@@ -184,6 +207,8 @@ export const USA_CARDS: UsaCard[] = [
     rating: 4.7,
     apply_url: "https://www.capitalone.com/credit-cards/savor/",
     bank_website: "https://capitalone.com",
+    customer_care: "1-800-227-4825",
+    fraud_number: "1-800-227-4825",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "cashback", cap: "excludes superstores like Walmart & Target", description: "3% cash back at grocery stores" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and entertainment" },
@@ -200,6 +225,8 @@ export const USA_CARDS: UsaCard[] = [
     rating: 4.6,
     apply_url: "https://www.capitalone.com/credit-cards/venture-x/",
     bank_website: "https://capitalone.com",
+    customer_care: "1-800-227-4825",
+    fraud_number: "1-800-227-4825",
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 10, reward_type: "miles", cap: "hotels & rental cars via Capital One Travel; $300 annual travel credit + 10k anniversary miles", description: "10x miles on hotels & rental cars" },
       { category: "travel", merchant_place: "airlines", reward_rate: 5, reward_type: "miles", cap: "flights & vacation rentals via Capital One Travel", description: "5x miles on flights & vacation rentals" },
@@ -212,8 +239,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 95,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.capitalone.com/credit-cards/venture/",
     bank_website: "https://capitalone.com",
+    customer_care: "1-800-227-4825",
+    fraud_number: "1-800-227-4825",
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "miles", cap: "hotels & rental cars via Capital One Travel", description: "5x miles on hotels & rental cars" },
       { category: "other", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "", description: "2x miles on every purchase" },
@@ -225,8 +254,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.2,
-    apply_url: "",
+    apply_url: "https://www.capitalone.com/credit-cards/ventureone/",
     bank_website: "https://capitalone.com",
+    customer_care: "1-800-227-4825",
+    fraud_number: "1-800-227-4825",
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "miles", cap: "hotels & rental cars via Capital One Travel", description: "5x miles on hotels & rental cars" },
       { category: "other", merchant_place: "any", reward_rate: 1.25, reward_type: "miles", cap: "", description: "1.25x miles on every purchase" },
@@ -238,8 +269,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://www.capitalone.com/credit-cards/quicksilver/",
     bank_website: "https://capitalone.com",
+    customer_care: "1-800-227-4825",
+    fraud_number: "1-800-227-4825",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 1.5, reward_type: "cashback", cap: "", description: "1.5% cash back on every purchase, including groceries" },
     ],
@@ -250,8 +283,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 95,
     rating: 4.7,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "grocery", merchant_place: "online", reward_rate: 3, reward_type: "points", cap: "excludes Target, Walmart & wholesale clubs", description: "3x Ultimate Rewards points on online grocery purchases" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on dining and select streaming services" },
@@ -265,8 +300,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 795,
     rating: 4.6,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 8, reward_type: "points", cap: "booked through Chase Travel; $300 annual travel credit", description: "8x points on Chase Travel purchases" },
       { category: "travel", merchant_place: "airlines", reward_rate: 4, reward_type: "points", cap: "flights & hotels booked direct", description: "4x points on flights & hotels booked direct" },
@@ -280,8 +317,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "rotating quarterly categories, up to $1,500/qtr after activation", description: "5% cash back in rotating quarterly categories (groceries appear most years)" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and drugstores" },
@@ -295,8 +334,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and drugstores" },
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "booked through Chase Travel", description: "5% cash back on travel booked through Chase Travel" },
@@ -309,8 +350,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 95,
     rating: 4.2,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 3, reward_type: "points", cap: "first $6,000/yr combined grocery + gas + dining, then 2x", description: "3x Bonvoy points at grocery stores" },
       { category: "fuel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "first $6,000/yr combined, then 2x", description: "3x points at gas stations" },
@@ -323,10 +366,12 @@ export const USA_CARDS: UsaCard[] = [
     name: "Explorer (United)",
     bank: "Chase",
     image_url: "",
-    annual_fee: 95,
+    annual_fee: 150, // $0 intro first year, then $150 (issuer page, Dec 2026)
     rating: 4.2,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/travel-credit-cards/united/united-explorer",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "$0 intro annual fee year 1, then $95", description: "2x United miles on dining" },
       { category: "travel", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "United purchases & hotel stays", description: "2x miles on United purchases and hotels" },
@@ -339,8 +384,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards",
     bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
     benefits: [
       { category: "grocery", merchant_place: "whole foods", reward_rate: 5, reward_type: "cashback", cap: "requires Prime membership", description: "5% cash back at Whole Foods Market and Amazon with Prime" },
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "", description: "2% cash back at restaurants, gas stations and on transit" },
@@ -353,8 +400,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/citi-custom-cash-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 5, reward_type: "cashback", cap: "top category only, up to $500/billing cycle, then 1%", description: "5% cash back in your top eligible category each billing cycle (grocery eligible)" },
       { category: "dining", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "top category only, up to $500/billing cycle", description: "5% cash back if dining is your top category that cycle" },
@@ -367,8 +416,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 95,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/citi-strata-premier-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "points", cap: "", description: "3x ThankYou points at supermarkets (no foreign transaction fees)" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points at restaurants" },
@@ -383,8 +434,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/citi-strata-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "points", cap: "", description: "3x ThankYou points at supermarkets" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1x points on all other purchases" },
@@ -396,8 +449,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/citi-double-cash-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "1% on purchase + 1% on payment", description: "2% cash back on everything (1% when you buy, 1% when you pay)" },
     ],
@@ -408,8 +463,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.0,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 2, reward_type: "miles", cap: "includes grocery delivery services", description: "2x AAdvantage miles at grocery stores" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "miles", cap: "", description: "1x miles on all other purchases" },
@@ -421,8 +478,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 3.9,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/citi-att-pointsplus-credit-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 2, reward_type: "points", cap: "includes grocery delivery services", description: "2x ThankYou points at grocery stores" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1x points on all other purchases" },
@@ -434,8 +493,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.citi.com/credit-cards/costco-anywhere-visa-card",
     bank_website: "https://citi.com",
+    customer_care: "1-800-950-5114",
+    fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "wholesale", reward_rate: 2, reward_type: "cashback", cap: "requires Costco membership", description: "2% cash back at Costco and costco.com" },
       { category: "fuel", merchant_place: "any", reward_rate: 4, reward_type: "cashback", cap: "up to $7,000/yr, then 1%", description: "4% cash back on gas and EV charging worldwide" },
@@ -449,8 +510,9 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.4,
-    apply_url: "",
+    apply_url: "https://www.discover.com/credit-cards/cash-back/it-card/",
     bank_website: "https://discover.com",
+    customer_care: "1-800-347-2683",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "rotating quarterly categories, up to $1,500/qtr after activation", description: "5% cash back in rotating quarterly categories (grocery quarters recur)" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "cashback matched in year 1", description: "1% cash back on all other purchases; all year-1 cashback matched" },
@@ -462,8 +524,9 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.1,
-    apply_url: "",
+    apply_url: "https://www.discover.com/credit-cards/cash-back/chrome/",
     bank_website: "https://discover.com",
+    customer_care: "1-800-347-2683",
     benefits: [
       { category: "fuel", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "up to $1,000/qtr combined gas + restaurants, then 1%; matched year 1", description: "2% cash back at gas stations" },
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "up to $1,000/qtr combined, then 1%; matched year 1", description: "2% cash back at restaurants" },
@@ -476,8 +539,9 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.discover.com/credit-cards/travel/",
     bank_website: "https://discover.com",
+    customer_care: "1-800-347-2683",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 1.5, reward_type: "miles", cap: "all Miles matched at end of year 1", description: "1.5x Miles on every purchase, including groceries" },
     ],
@@ -488,8 +552,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/",
     bank_website: "https://bankofamerica.com",
+    customer_care: "1-800-732-9194",
+    fraud_number: "1-800-732-9194",
     benefits: [
       { category: "online", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "choice category, $2,500/qtr combined with grocery, then 1%", description: "3% cash back in your choice category (online shopping covers grocery pickup/delivery)" },
       { category: "grocery", merchant_place: "grocery", reward_rate: 2, reward_type: "cashback", cap: "$2,500/qtr combined, then 1%", description: "2% cash back at grocery stores and wholesale clubs" },
@@ -502,8 +568,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/",
     bank_website: "https://bankofamerica.com",
+    customer_care: "1-800-732-9194",
+    fraud_number: "1-800-732-9194",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 1.5, reward_type: "points", cap: "", description: "1.5x points on every purchase, including groceries" },
     ],
@@ -514,8 +582,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.5,
-    apply_url: "",
+    apply_url: "https://creditcards.wellsfargo.com/active-cash-credit-card/",
     bank_website: "https://wellsfargo.com",
+    customer_care: "1-800-642-4720",
+    fraud_number: "1-800-642-4720",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "", description: "2% cash back on all purchases, including groceries" },
     ],
@@ -526,8 +596,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.6,
-    apply_url: "",
+    apply_url: "https://creditcards.wellsfargo.com/autograph-visa-credit-card/",
     bank_website: "https://wellsfargo.com",
+    customer_care: "1-800-642-4720",
+    fraud_number: "1-800-642-4720",
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on restaurants" },
       { category: "travel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on travel" },
@@ -542,8 +614,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 95,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/",
     bank_website: "https://wellsfargo.com",
+    customer_care: "1-800-642-4720",
+    fraud_number: "1-800-642-4720",
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "hotels", description: "5x points on hotels" },
       { category: "travel", merchant_place: "airlines", reward_rate: 4, reward_type: "points", cap: "airlines", description: "4x points on airlines" },
@@ -557,8 +631,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.1,
-    apply_url: "",
+    apply_url: "https://creditcards.wellsfargo.com/one-key-credit-card/",
     bank_website: "https://wellsfargo.com",
+    customer_care: "1-800-642-4720",
+    fraud_number: "1-800-642-4720",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 3, reward_type: "points", cap: "", description: "3x OneKeyCash on grocery stores" },
       { category: "fuel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "gas stations", description: "3x on gas stations" },
@@ -571,8 +647,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.6,
-    apply_url: "",
+    apply_url: "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html",
     bank_website: "https://usbank.com",
+    customer_care: "1-800-285-8585",
+    fraud_number: "1-866-821-8411",
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "first $2,000 each quarter, then 1x", description: "4x points on dining, takeout and delivery" },
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 2, reward_type: "points", cap: "excludes discount stores, supercenters & wholesale clubs", description: "2x points at grocery stores" },
@@ -587,8 +665,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://www.fidelity.com/spend-save/visa-signature-card",
     bank_website: "",
+    customer_care: "1-888-551-5144",
+    fraud_number: "1-888-551-5144",
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "rewards deposit into a Fidelity account", description: "2% cash back on every purchase, including groceries" },
     ],
@@ -599,8 +679,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.0,
-    apply_url: "",
+    apply_url: "https://www.target.com/circlecard",
     bank_website: "https://target.com",
+    customer_care: "1-800-424-6888",
+    fraud_number: "1-800-424-6888",
     benefits: [
       { category: "grocery", merchant_place: "target", reward_rate: 5, reward_type: "cashback", cap: "Target purchases only", description: "5% off Target purchases, including groceries" },
     ],
@@ -611,7 +693,7 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.0,
-    apply_url: "",
+    apply_url: "https://www.samsclub.com/credit",
     bank_website: "https://synchrony.com",
     benefits: [
       { category: "fuel", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "up to $6,000/yr, then 1%; requires membership", description: "5% cash back on gas anywhere Mastercard is accepted" },
@@ -625,8 +707,10 @@ export const USA_CARDS: UsaCard[] = [
     image_url: "",
     annual_fee: 0,
     rating: 4.3,
-    apply_url: "",
+    apply_url: "https://venmo.com/about/creditcard",
     bank_website: "https://venmo.com",
+    customer_care: "1-855-878-6462",
+    fraud_number: "1-855-878-6462",
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 3, reward_type: "cashback", cap: "top spend category each month, auto-detected; 2% on second, 1% rest", description: "3% cash back on your top category (grocery incl. wholesale clubs & delis)" },
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "second category each month", description: "2% cash back on your second category" },
@@ -654,6 +738,8 @@ export const USA_CARDS: UsaCard[] = [
     rating: 4.2,
     apply_url: "",
     bank_website: "",
+    customer_care: "1-800-285-8585",
+    fraud_number: "1-866-821-8411",
     benefits: [
       { category: "grocery", merchant_place: "kroger", reward_rate: 5, reward_type: "cashback", cap: "Kroger family stores: Kroger, Fry's, King Soopers, Ralphs, Fred Meyer, QFC, Harris Teeter, Mariano's, Dillons — see terms", description: "Up to 5% cash back on groceries at Kroger-family stores" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "", description: "1% cash back on all other purchases" },

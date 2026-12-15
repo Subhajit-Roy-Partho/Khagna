@@ -1,5 +1,6 @@
 import { getDb, initDb } from "@/lib/db";
 import Link from "next/link";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import CardDetailClient from "./client";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,16 @@ export default async function CardDetailPage({ params }: { params: Promise<{ id:
   const data = await getCard(Number(id));
   if (!data) {
     return (
-      <div className="rounded-2xl border bg-white p-6 text-center">
-        <p className="font-bold">Card not found.</p>
-        <Link href="/cards" className="text-sm text-emerald-700">← Back to cards</Link>
+      <div className="surface surface-pad mx-auto flex max-w-md flex-col items-center text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden="true">
+          <CreditCard size={22} />
+        </span>
+        <p className="section-title mt-3">Card not found.</p>
+        <p className="page-sub">This card may have been removed or the link may be incorrect.</p>
+        <Link href="/cards" className="btn btn-secondary btn-sm mt-4">
+          <ArrowLeft size={14} aria-hidden />
+          Back to cards
+        </Link>
       </div>
     );
   }

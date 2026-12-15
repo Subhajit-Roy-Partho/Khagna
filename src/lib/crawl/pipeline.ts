@@ -4,9 +4,9 @@ import { TEMPE_STORES } from "./stores-tempe";
 import { CATALOG } from "./catalog";
 import { RETAILERS } from "./retailers";
 import { extractOffers } from "./retailers";
-import { fetchHtml, proxyMode } from "./http";
+import { fetchHtml, proxyMode, DEFAULT_TIMEOUT_MS, MIN_REQUEST_MS } from "./http";
 import { llmEnabled, normalizeTitle } from "./llm";
-import { serpEnabled, fetchShoppingOffers, type MerchantOffer } from "./serpapi";
+import { serpEnabled, fetchShoppingOffers, type MerchantOffer, type ShoppingResponse } from "./serpapi";
 import type {
   CatalogEntry,
   CrawlAttempt,
@@ -20,7 +20,14 @@ export type PipelineOptions = {
   retailers?: RetailerId[];
   queries?: string[]; // catalog keys or free-text queries
   limit?: number; // offers kept per retailer×query
-  timeoutMs?: number; // per-request timeout (default 25000)
+  timeoutMs?: number; // hard per-request timeout (default 12000, never retried after a timeout)
+  /**
+   * Global wall-clock budget for the whole run (ms). No new fetch is started once it is
+   * used up; remaining work is recorded as status "skipped". The API route sets this
+   * below the function's maxDuration so the platform never kills a run mid-flight.
+   * 60% goes to direct crawling, the rest to the SerpApi backfill. Unset = unlimited (CLI).
+   */
+  budgetMs?: number;
   dryRun?: boolean;
   useLlm?: boolean;
   useSerp?: boolean; // Google Shopping backfill for blocked retailers (needs SERPAPI_KEY)
@@ -30,6 +37,18 @@ export type PipelineOptions = {
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
+
+// Retailers are crawled in parallel (different hosts), but item/price upserts do
+// select-then-insert, so they run one at a time to avoid duplicate item rows.
+let dbChain: Promise<unknown> = Promise.resolve();
+function serialize<T>(fn: () => Promise<T>): Promise<T> {
+  const run = dbChain.then(fn, fn);
+  dbChain = run.catch(() => undefined);
+  return run;
+}
+
+/** After this many consecutive timeouts/blocks a retailer is not hit again in the same run. */
+const HOSTILE_LIMIT = 2;
 
 // Normalized comparison value: per-kg for weights, per-package otherwise.
 function normValue(o: { price: number; unit: string }): number {
@@ -136,6 +155,8 @@ async function logRun(  retailer: string,
 }
 
 export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineSummary> {
+  const startedAt = Date.now();
+  const budgetMs = opts.budgetMs && opts.budgetMs > 0 ? opts.budgetMs : undefined;
   await initDb();
   const retailers = (opts.retailers ?? ALL_RETAILERS).filter((r) => ALL_RETAILERS.includes(r));
   const entries = resolveQueries(opts.queries);
@@ -144,8 +165,12 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
   const useLlm = (opts.useLlm ?? true) && llmEnabled() && !dryRun;
   const serpOn = (opts.useSerp ?? true) && serpEnabled() && !dryRun;
 
+  const fullDeadline = budgetMs ? startedAt + budgetMs : undefined;
+  const directDeadline = budgetMs ? startedAt + Math.round(budgetMs * (serpOn ? 0.6 : 1)) : undefined;
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
   console.log(
-    `Crawl plan: ${retailers.join(",")} × ${entries.length} queries (limit ${limit}, dryRun=${dryRun}, llm=${useLlm}, serp=${serpOn}, proxy=${proxyMode()})`
+    `Crawl plan: ${retailers.join(",")} × ${entries.length} queries (limit ${limit}, dryRun=${dryRun}, llm=${useLlm}, serp=${serpOn}, proxy=${proxyMode()}, timeout=${timeoutMs}ms, budget=${budgetMs ?? "none"}ms)`
   );
 
   // 1. Seed Tempe stores (real locations) — always, even for dry runs.
@@ -174,40 +199,70 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
   };
   if (opts.seedOnly) return summary;
 
-  // 2. Crawl each retailer × query.
+  // 2. Crawl retailers in parallel (each retailer's queries stay sequential + polite).
   let seed = 0;
-  for (const retailer of retailers) {
+  async function crawlRetailer(retailer: RetailerId): Promise<void> {
     const cfg = RETAILERS[retailer];
     // one store row per retailer acts as the price anchor for that retailer's offers
     const anchorKey = TEMPE_STORES.find((s) => s.retailer === retailer)?.key;
     const storeId = anchorKey ? storeIds[anchorKey] : undefined;
+    let hostile = 0; // consecutive timeout/blocked results
+    let breaker = ""; // non-empty once the circuit is open for this retailer
     for (const entry of entries) {
       const url = cfg.searchUrl(entry.query);
       const attempt: CrawlAttempt = { retailer, query: entry.query, status: "ok", offers: [], sampleUrl: url };
-      try {
-        const res = await fetchHtml(url, { seed: seed++, timeoutMs: opts.timeoutMs });
-        if (res.blocked) {
-          attempt.status = "blocked";
-          attempt.blockReason = res.blocked;
-          attempt.error = `Bot wall (${res.blocked}); no prices extracted. See docs/05-crawler-guide.md.`;
-        } else if (!res.ok) {
-          attempt.status = "error";
-          attempt.error = `HTTP ${res.status} ${res.error ?? ""}`.trim();
-        } else {
-          const { offers } = extractOffers(res.html, retailer, limit);
-          attempt.offers = offers;
-          if (!offers.length) {
-            attempt.status = "empty";
-            attempt.error = "Page fetched but no product/price data found in markup.";
+      let didFetch = false;
+      if (breaker) {
+        attempt.status = "skipped";
+        attempt.error = `Skipped: ${breaker}; not retried in this run (circuit breaker).`;
+      } else if (directDeadline !== undefined && directDeadline - Date.now() < MIN_REQUEST_MS) {
+        attempt.status = "skipped";
+        attempt.error = "Skipped: time budget for direct crawling exhausted.";
+      } else {
+        didFetch = true;
+        try {
+          const res = await fetchHtml(url, { seed: seed++, timeoutMs, deadline: directDeadline });
+          if (res.budgetExhausted) {
+            attempt.status = "skipped";
+            attempt.error = "Skipped: time budget for direct crawling exhausted.";
+          } else if (res.timedOut) {
+            attempt.status = "timeout";
+            attempt.error = `Timeout: ${res.error}. Typical of a bot-manager tarpit / blocked datacenter IP; not retried.`;
+          } else if (res.blocked) {
+            attempt.status = "blocked";
+            attempt.blockReason = res.blocked;
+            attempt.error = `Bot wall (${res.blocked}); no prices extracted. See docs/05-crawler-guide.md.`;
+          } else if (res.status === 403 || res.status === 429) {
+            attempt.status = "blocked";
+            attempt.blockReason = `http-${res.status}`;
+            attempt.error = `Blocked: HTTP ${res.status}; no prices extracted. See docs/05-crawler-guide.md.`;
+          } else if (!res.ok) {
+            attempt.status = "error";
+            attempt.error = res.status ? `HTTP ${res.status}` : `Network error: ${res.error ?? "unknown"}`;
+          } else {
+            const { offers } = extractOffers(res.html, retailer, limit);
+            attempt.offers = offers;
+            if (!offers.length) {
+              attempt.status = "empty";
+              attempt.error = "Page fetched but no product/price data found in markup.";
+            }
           }
+        } catch (e) {
+          attempt.status = "error";
+          attempt.error = e instanceof Error ? e.message : String(e);
         }
-      } catch (e) {
-        attempt.status = "error";
-        attempt.error = e instanceof Error ? e.message : String(e);
+        if (attempt.status === "timeout" || attempt.status === "blocked") {
+          hostile++;
+          if (hostile >= HOSTILE_LIMIT) {
+            breaker = `${attempt.status} on ${hostile} consecutive requests${attempt.blockReason ? ` (${attempt.blockReason})` : ""}`;
+          }
+        } else if (attempt.status !== "skipped") {
+          hostile = 0;
+        }
       }
 
       // 3. Optional LLM normalization for ambiguous titles (first offer only, to save tokens).
-      if (useLlm && attempt.offers.length > 0) {
+      if (useLlm && attempt.offers.length > 0 && (directDeadline === undefined || directDeadline - Date.now() > 10000)) {
         const first = attempt.offers[0];
         const norm = await normalizeTitle(first.title, cfg.label);
         if (norm) {
@@ -222,14 +277,16 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
       // (per-kg for weights, per-package otherwise) — Khagna exists to show the best option.
       let upserted = 0;
       if (!dryRun && attempt.offers.length > 0 && storeId) {
-        const { id: itemId, created } = await ensureItem(entry, attempt.offers[0].imageUrl);
-        if (created) summary.itemsUpserted++;
-        const best = attempt.offers.reduce((a, b) => (normValue(a) <= normValue(b) ? a : b));
-        const note =
-          `${cfg.label} · best of ${attempt.offers.length} · ${best.title}${best.brand ? ` · ${best.brand}` : ""} · ${best.url}`.slice(0, 400);
-        await upsertScraped(itemId, storeId, best.price, best.unit, best.inStock, note, best.imageUrl);
-        upserted = 1;
-        summary.pricesUpserted += upserted;
+        upserted = await serialize(async () => {
+          const { id: itemId, created } = await ensureItem(entry, attempt.offers[0].imageUrl);
+          if (created) summary.itemsUpserted++;
+          const best = attempt.offers.reduce((a, b) => (normValue(a) <= normValue(b) ? a : b));
+          const note =
+            `${cfg.label} · best of ${attempt.offers.length} · ${best.title}${best.brand ? ` · ${best.brand}` : ""} · ${best.url}`.slice(0, 400);
+          await upsertScraped(itemId, storeId, best.price, best.unit, best.inStock, note, best.imageUrl);
+          summary.pricesUpserted += 1;
+          return 1;
+        });
       }
 
       if (!dryRun) {
@@ -239,17 +296,26 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
       console.log(
         `[${retailer}] "${entry.query}": ${attempt.status} (${attempt.offers.length} offers, ${upserted} upserted)${attempt.blockReason ? ` — ${attempt.blockReason}` : ""}${attempt.error && attempt.status !== "blocked" ? ` — ${attempt.error}` : ""}`
       );
-      await sleep(1500); // politeness delay between requests
+      if (didFetch) await sleep(1500); // politeness delay between real requests
     }
   }
+  await Promise.all(retailers.map((r) => crawlRetailer(r)));
 
   // 5. Google Shopping backfill (SerpApi): one call per query covers every
   // blocked retailer at once. Only fills gaps — retailers whose direct attempt
   // above found zero offers. Skipped entirely without SERPAPI_KEY.
   if (serpOn) {
     console.log(`SerpApi backfill: ${entries.length} queries`);
+    let serpFails = 0; // consecutive SerpApi failures; 2 in a row stops the phase
     for (const entry of entries) {
-      const { offers, error } = await fetchShoppingOffers(entry.query, 2);
+      let resp: ShoppingResponse;
+      if (serpFails >= 2) {
+        resp = { offers: [], error: "SerpApi failed twice in a row; remaining queries skipped", budgetExhausted: true };
+      } else {
+        resp = await fetchShoppingOffers(entry.query, 2, { deadline: fullDeadline });
+        serpFails = resp.error ? serpFails + 1 : 0;
+      }
+      const { offers, error } = resp;
       const byRetailer = new Map<RetailerId, MerchantOffer[]>();
       for (const o of offers) {
         if (!retailers.includes(o.retailer)) continue;
@@ -265,7 +331,15 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
         const attempt: CrawlAttempt = {
           retailer,
           query: entry.query,
-          status: mine.length ? "ok" : error ? "error" : "empty",
+          status: mine.length
+            ? "ok"
+            : resp.budgetExhausted
+              ? "skipped"
+              : resp.timedOut
+                ? "timeout"
+                : error
+                  ? "error"
+                  : "empty",
           offers: mine.map((o) => ({
             url: o.url,
             title: o.title,
@@ -282,21 +356,25 @@ export async function runPipeline(opts: PipelineOptions = {}): Promise<PipelineS
         };
         let upserted = 0;
         if (mine.length) {
-          const { id: itemId, created } = await ensureItem(entry, mine[0].imageUrl);
-          if (created) summary.itemsUpserted++;
-          const best = mine.reduce((a, b) => (normValue(a) <= normValue(b) ? a : b));
-          const note =
-            `${RETAILERS[retailer].label} · via Google Shopping · ${best.title} · ${best.url}`.slice(0, 400);
-          await upsertScraped(itemId, storeId, best.price, best.unit, true, note, best.imageUrl);
-          upserted = 1;
-          summary.pricesUpserted += upserted;
+          upserted = await serialize(async () => {
+            const { id: itemId, created } = await ensureItem(entry, mine[0].imageUrl);
+            if (created) summary.itemsUpserted++;
+            const best = mine.reduce((a, b) => (normValue(a) <= normValue(b) ? a : b));
+            const note =
+              `${RETAILERS[retailer].label} · via Google Shopping · ${best.title} · ${best.url}`.slice(0, 400);
+            await upsertScraped(itemId, storeId, best.price, best.unit, true, note, best.imageUrl);
+            summary.pricesUpserted += 1;
+            return 1;
+          });
         }
         await logRun(retailer, entry.query, attempt.status, mine.length, upserted, attempt.error ?? "", attempt.sampleUrl ?? "");
         summary.attempts.push(attempt);
         console.log(`[serp:${retailer}] "${entry.query}": ${attempt.status} (${mine.length} offers, ${upserted} upserted)`);
       }
-      await sleep(1000);
+      if (!resp.budgetExhausted) await sleep(500);
     }
   }
+  summary.elapsedMs = Date.now() - startedAt;
+  summary.budgetMs = budgetMs;
   return summary;
 }

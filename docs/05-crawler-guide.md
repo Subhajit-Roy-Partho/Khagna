@@ -9,7 +9,7 @@ one best-offer row per item into Turso. Code lives in `src/lib/crawl/`, runnable
 
 | Retailer | Search URL pattern | Result |
 |---|---|---|
-| Fry's (Kroger) | `frysfood.com/search?query=` | ✅ **Working from residential IPs** — SSR markup + embedded pricing JSON, 21/24 catalog items live. ❌ **Fails from Vercel/datacenters** (connection aborted, HTTP 0 — verified Sep 2026) |
+| Fry's (Kroger) | `frysfood.com/search?query=` | ✅ **Working from residential IPs** — SSR markup + embedded pricing JSON, 21/24 catalog items live. ❌ **Fails from Vercel/datacenters**: Akamai Bot Manager tarpits the request (no response at all) — every weekly cron row Sep–Dec 2026 is a timeout (was logged as `HTTP 0 This operation was aborted`, now `timeout`). Fry's markup changed Dec 2026; selectors updated (`default-product-card-*`) |
 | Walmart | `walmart.com/search?q=` | 🛑 PerimeterX `/blocked`. ✅ Reachable **via Google Shopping backfill** (needs `SERPAPI_KEY`) |
 | Target | `target.com/s?search_term=` (+ `redsky` JSON API) | 🛑 PerimeterX everywhere — the storefront serves 404+captcha to bots and the `redsky` product API answers HTTP 435 + `px-captcha`. ✅ Reachable **via Google Shopping backfill** (needs `SERPAPI_KEY`) |
 | Sam's Club | `samsclub.com/s/` | 🛑 PerimeterX `are-you-human` (`px-captcha`). ✅ Reachable **via Google Shopping backfill** |
@@ -17,6 +17,11 @@ one best-offer row per item into Turso. Code lives in `src/lib/crawl/`, runnable
 
 Blocked/empty outcomes are **logged, never faked**: every attempt lands in `crawl_runs`
 with `status` + reason. The pipeline writes zero simulated prices.
+
+`crawl_runs.status` values: `ok` (offers found) · `empty` (page fetched, nothing extractable) ·
+`blocked` (bot wall markers, or HTTP 403/429) · `timeout` (no response within our hard
+timeout — typical bot-manager tarpit) · `skipped` (deliberately not attempted: circuit
+breaker or time budget; never a price result) · `error` (anything else, e.g. HTTP 5xx).
 
 ## More sites evaluated (Sep 2026)
 
@@ -37,8 +42,10 @@ verified coordinates. The pipeline always seeds `"other"` stores regardless of t
 
 ## How extraction works (per retailer × query)
 
-1. **Fetch** (`http.ts`): rotating desktop user agents, 25s timeout (tunable),
-   2 retries with backoff, `Accept-Language: en-US`. Follows redirects so bot-wall
+1. **Fetch** (`http.ts`): rotating desktop user agents, **hard 12 s per-request timeout**
+   (tunable, clamped to the run's remaining time budget), one retry for transient
+   network errors only — **never after a timeout** (a tarpitting bot manager just
+   burns the budget), `Accept-Language: en-US`. Follows redirects so bot-wall
    landing pages (`/blocked`, `are-you-human`) are caught by URL + HTML markers
    (`px-captcha`, `perimeterx`, `press & hold`, `kasada`, …) → status `blocked`.
 2. **Extract cascade** (`retailers.ts`):
@@ -58,7 +65,14 @@ verified coordinates. The pipeline always seeds `"other"` stores regardless of t
    Only the first offer per attempt is sent (token-frugal). Any failure or missing
    config → silent skip, regex parsing stands alone. Verified live against
    `qwen/qwen3.8-flash` on nano-gpt.
-5. **Best-offer upsert** (`pipeline.ts`): all offers for one query collapse to the
+5. **Time budget + circuit breaker** (`pipeline.ts`): retailers are crawled in
+   parallel (queries within a retailer stay sequential, 1.5 s apart). The API route
+   passes `budgetMs = (maxDuration − 60) × 1000` (240 s): 60% for direct crawling,
+   the rest for the SerpApi backfill; once used up no new fetch starts and the rest is
+   recorded as `skipped`. After 2 consecutive `timeout`/`blocked` results a retailer is
+   not hit again in that run (remaining queries `skipped`) — and the SerpApi backfill
+   then fills the gap. Upserts are serialized to avoid duplicate item rows.
+6. **Best-offer upsert** (`pipeline.ts`): all offers for one query collapse to the
    **cheapest by normalized value** (per-kg for weights via `pricePerKg()`,
    per-package otherwise) → single `prices` row with `source='scraped'`,
    `is_online=1`, `image_url` = retailer photo, `note` = retailer · best-of-N ·
@@ -89,12 +103,13 @@ npm run crawl:tempe -- --retailers=frys --queries=milk,eggs --limit=5
 npm run crawl:tempe -- --retailers=walmart,costco --limit=5 --timeout=15000 --no-llm
 npm run crawl:tempe -- --seed-only     # stores only, no HTTP
 npm run crawl:tempe -- --dry-run       # fetch + parse, write nothing
-npm run crawl:tempe -- --timeout=12000 # per-request ms (cron tuning)
+npm run crawl:tempe -- --timeout=12000 --budget=240000 # per-request ms / whole-run ms (cron tuning)
 ```
 
 `--queries` accepts catalog keys (`milk`) or free text (`"oat milk"`).
-Politeness: 1.5s delay between requests. Proxy-aware: set `CRAWL_PROXY` (logged,
-residential proxies are the realistic way past Walmart/Sam's walls from servers).
+Politeness: 1.5s delay between requests. `CRAWL_PROXY` is only **logged** today — fetches
+do not yet go through it (needs an undici `ProxyAgent` dispatcher; `undici` is not a
+direct dependency). Residential proxies are the realistic way past bot walls from servers.
 
 ## Scheduling
 
@@ -103,7 +118,10 @@ residential proxies are the realistic way past Walmart/Sam's walls from servers)
   tier: 8 staples ≈ 8 searches/week ≈ 32/month + free cache repeats). Vercel cron
   only sends GET, so that path runs the pipeline with an 8-staple subset
   (milk, eggs, bread, chicken, banana, basmati, sugar, coffee) to stay under
-  serverless timeouts (Hobby caps `maxDuration` at 60s despite the route's 300s setting).
+  serverless timeouts. The route's `maxDuration = 300` is effective on Hobby with fluid
+  compute (the Dec 2026 cron rows prove the function lived >240 s); the pipeline stops
+  itself at 240 s (`budgetMs`) so it is never killed mid-run. Hobby cron fires at any
+  minute inside the scheduled hour.
   Override inline, e.g. `/api/crawl?run=1&retailers=frys&queries=milk,eggs&limit=5`.
   Use `POST /api/crawl` (no subset) for full 24-query runs from anywhere else.
 - **On demand**: the dashboard has a “Run grocery crawl now” button (same pipeline,
@@ -126,7 +144,7 @@ did the hard work of rendering those merchant pages; one query returns offers fr
 merchant name (unmatched merchants like Amazon/eBay are ignored, 2 offers kept per
 merchant, cheapest upserted with a "via Google Shopping" note).
 
-- **Fills gaps only**: merchants whose direct crawl already found offers are skipped.
+- **Fills gaps only**: merchants whose direct crawl found no offers (incl. `timeout`/`blocked`/`skipped`) get a SerpApi row; those that already won directly are skipped. SerpApi has its own 20 s timeout, and two failures in a row stop the phase (rest `skipped`).
 - **Without `SERPAPI_KEY` the whole phase is a silent no-op** (verified) — never throws.
 - **Cost**: free tier = 100 searches/month; identical repeat queries hit SerpApi's
   cache and are free. A full 24-query run = 24 searches (~4 runs/month free);

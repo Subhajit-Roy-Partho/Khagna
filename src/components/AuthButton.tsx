@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
+import { ChevronDown, CreditCard, LayoutDashboard, LogOut, Settings, Shield, ShoppingBasket, Wallet } from "lucide-react";
 
 const MENU = [
-  { href: "/dashboard", icon: "📊", label: "Dashboard", desc: "Comments, stores & crawls" },
-  { href: "/cards", icon: "💳", label: "My cards", desc: "Best card for every shop" },
-  { href: "/basket", icon: "🧺", label: "Basket", desc: "Cheapest split across stores" },
-  { href: "/settings", icon: "⚙️", label: "Settings", desc: "Location, cards & account" },
+  { href: "/dashboard", Icon: LayoutDashboard, label: "Dashboard", desc: "Comments, stores & crawls" },
+  { href: "/wallet", Icon: Wallet, label: "My wallet", desc: "Your cards, offers & spending" },
+  { href: "/cards", Icon: CreditCard, label: "Card finder", desc: "Best card for every shop" },
+  { href: "/basket", Icon: ShoppingBasket, label: "Basket", desc: "Cheapest split across stores" },
+  { href: "/settings", Icon: Settings, label: "Settings", desc: "Location, cards & account" },
 ];
 
 export default function AuthButton() {
@@ -29,23 +31,29 @@ export default function AuthButton() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open ]);
+  }, [open]);
 
   if (status === "loading") {
-    return <span className="rounded-full bg-zinc-100 px-4 py-2 text-sm text-gray-400">…</span>;
+    return <span className="skeleton block h-8 w-20" aria-hidden />;
   }
   if (!session?.user) {
     return (
-      <a
-        href="/signin"
-        className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600"
-      >
+      <Link href="/signin" className="btn btn-dark btn-sm">
         Sign in
-      </a>
+      </Link>
     );
   }
   const u = session.user as { name?: string; image?: string; email?: string };
+  const isAdmin = session.user.role === "admin";
   const initial = (u.name || u.email || "?")[0]?.toUpperCase();
+
+  const avatar = (size: string) =>
+    u.image ? (
+      // eslint-disable-next-line @next/next/no-img-element -- OAuth provider avatar hotlink
+      <img src={u.image} alt="" className={`${size} rounded-full border border-line object-cover`} />
+    ) : (
+      <span className={`${size} grid place-items-center rounded-full bg-brand text-xs font-semibold text-white`}>{initial}</span>
+    );
 
   return (
     <div ref={rootRef} className="relative">
@@ -54,64 +62,61 @@ export default function AuthButton() {
         aria-haspopup="menu"
         aria-expanded={open}
         title={u.name || u.email || "Account"}
-        className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2 transition hover:shadow-md ${open ? "border-emerald-400 bg-emerald-50" : "border-zinc-200 bg-white"}`}
+        className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition ${open ? "border-brand-line bg-brand-soft" : "border-line bg-white hover:border-line-strong"}`}
       >
-        {u.image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- OAuth provider avatar hotlink
-          <img src={u.image} alt="" className="h-8 w-8 rounded-full border" />
-        ) : (
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-sm font-bold text-white">
-            {initial}
-          </span>
-        )}
-        <span className="hidden max-w-[120px] truncate text-sm font-semibold sm:inline">
-          {u.name || u.email}
-        </span>
-        <span className="text-xs text-gray-400">{open ? "▲" : "▼"}</span>
+        {avatar("h-7 w-7")}
+        <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline">{u.name || u.email}</span>
+        <ChevronDown size={14} className={`text-ink-mute transition ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
 
       {open && (
-        <div role="menu" className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border bg-white shadow-xl">
-          <div className="flex items-center gap-3 border-b bg-emerald-50/60 p-3">
-            {u.image ? (
-              // eslint-disable-next-line @next/next/no-img-element -- OAuth provider avatar hotlink
-              <img src={u.image} alt="" className="h-10 w-10 rounded-full border" />
-            ) : (
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-base font-bold text-white">
-                {initial}
-              </span>
-            )}
+        <div role="menu" className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-line bg-white shadow-xl">
+          <div className="flex items-center gap-3 border-b border-line bg-canvas p-3">
+            {avatar("h-10 w-10")}
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{u.name || "Khagna user"}</p>
-              {u.email && <p className="truncate text-xs text-gray-500">{u.email}</p>}
+              <p className="truncate text-sm font-semibold">{u.name || "Khagna user"}</p>
+              {u.email && <p className="truncate text-xs text-ink-mute">{u.email}</p>}
             </div>
           </div>
           <div className="p-1.5">
-            {MENU.map((m) => (
+            {MENU.map(({ href, Icon, label, desc }) => (
               <Link
-                key={m.href}
-                href={m.href}
+                key={href}
+                href={href}
+                role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-emerald-50"
+                className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-canvas"
               >
-                <span className="text-lg">{m.icon}</span>
+                <Icon size={18} className="text-ink-mute" aria-hidden />
                 <span>
-                  <span className="block text-sm font-semibold">{m.label}</span>
-                  <span className="block text-xs text-gray-500">{m.desc}</span>
+                  <span className="block text-sm font-medium">{label}</span>
+                  <span className="block text-xs text-ink-mute">{desc}</span>
                 </span>
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-canvas"
+              >
+                <Shield size={18} className="text-ink-mute" aria-hidden />
+                <span>
+                  <span className="block text-sm font-medium">Admin</span>
+                  <span className="block text-xs text-ink-mute">Users, catalog, crawls & audit log</span>
+                </span>
+              </Link>
+            )}
           </div>
-          <div className="border-t p-1.5">
+          <div className="border-t border-line p-1.5">
             <button
+              role="menuitem"
               onClick={() => signOut({ callbackUrl: "/" })}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-red-600 hover:bg-red-50"
+              className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-red-600 hover:bg-red-50"
             >
-              <span className="text-lg">⎋</span>
-              <span>
-                <span className="block text-sm font-semibold">Sign out</span>
-                <span className="block text-xs text-gray-500">See you next shop</span>
-              </span>
+              <LogOut size={18} aria-hidden />
+              <span className="text-sm font-medium">Sign out</span>
             </button>
           </div>
         </div>

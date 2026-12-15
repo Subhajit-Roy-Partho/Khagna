@@ -1,75 +1,54 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Script from "next/script";
 import Providers from "@/components/Providers";
 import AuthButton from "@/components/AuthButton";
+import { DesktopNav, MobileNav } from "@/components/NavLinks";
+import Logo from "@/components/Logo";
+import PwaClient from "@/components/PwaClient";
+import { Inter } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 const GA_ID = "G-35HJ7KPD22";
 
 export const metadata: Metadata = {
-  title: "Khagna — Best price & best card",
+  title: { default: "Khagna — Best price & best card", template: "%s · Khagna" },
   description: "Compare grocery prices across local stores + find the best credit card for every purchase.",
+  applicationName: "Khagna",
+  appleWebApp: { capable: true, title: "Khagna", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#059669",
 };
 
 function Nav() {
-  const links = [
-    { href: "/", label: "Home" },
-    { href: "/stores", label: "Stores" },
-    { href: "/basket", label: "Basket" },
-    { href: "/cards", label: "Cards" },
-    { href: "/dashboard", label: "Dashboard" },
-  ];
   return (
-    <header className="sticky top-0 z-40">
-      <div className="glass border-b border-emerald-100/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-lg font-black text-white shadow-lg shadow-emerald-500/30">
-              খ
-            </span>
-            <span className="text-xl font-extrabold tracking-tight">
-              Khagna
-              <span className="ml-2 hidden rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:inline">
-                beta
-              </span>
-            </span>
+    <header className="sticky top-0 z-40 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="Khagna home">
+            <Logo />
+            <span className="text-[17px] font-semibold tracking-tight">Khagna</span>
           </Link>
-          <nav className="hidden gap-1 text-sm font-medium md:flex">
-            {links.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="rounded-full px-3.5 py-1.5 text-gray-600 transition hover:bg-emerald-500 hover:text-white hover:shadow-lg hover:shadow-emerald-500/30"
-              >
-                {l.label}
-              </a>
-            ))}
-          </nav>
-          <a
-            href="/stores"
-            className="hidden rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600 md:inline-block"
-          >
-            Compare prices
-          </a>
-          <AuthButton />
+          <DesktopNav />
         </div>
+        <AuthButton />
       </div>
-      {/* mobile bottom nav */}
-      <nav className="glass fixed bottom-0 left-0 right-0 z-40 flex justify-around border-t border-emerald-100/60 py-2.5 text-xs font-semibold md:hidden">
-        {links.map((l) => (
-          <a key={l.href} href={l.href} className="rounded-full px-3 py-1.5 text-gray-700 active:bg-emerald-100">
-            {l.label}
-          </a>
-        ))}
-      </nav>
     </header>
   );
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en" className={`h-full ${inter.variable}`}>
       <head>
         {/* Google tag (gtag.js) */}
         <Script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
@@ -80,16 +59,18 @@ gtag('js', new Date());
 gtag('config', '${GA_ID}');`}
         </Script>
       </head>
-      <body className="min-h-full flex flex-col pb-16 md:pb-0">
+      <body className="min-h-full flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <Providers>
         <Nav />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
-        <footer className="mt-8 border-t border-emerald-100 bg-white/70 py-6 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 text-center text-xs text-gray-500 md:flex-row md:justify-between md:text-left">
+        <MobileNav />
+        <PwaClient />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+        <footer className="mt-10 border-t border-line bg-white py-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 text-xs text-ink-mute md:flex-row md:items-center md:justify-between">
             <p>
-              <b className="text-gray-700">Khagna</b> — pay the least, every time.
+              <span className="font-semibold text-ink-soft">Khagna</span> · Compare prices. Pay with the right card.
             </p>
-            <p>Scraped prices win over manual · images via Cloudinary (aggressively compressed)</p>
+            <p>Reward rates and prices change — verify with the issuer or store before you buy.</p>
           </div>
         </footer>
         </Providers>

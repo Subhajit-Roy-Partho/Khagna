@@ -1,0 +1,108 @@
+// Server-side wallet queries. EVERY function takes the signed-in user's
+// lower-cased email and scopes by it, so one user can never read or write
+// another user's cards. API routes must call requireUser() and pass user.email.
+import { getDb, initDb } from "./db";
+import type { BenefitRow, CardRow } from "./card-match";
+import type { UserCard, UserBenefit, WalletCard, WalletSummary } from "./wallet-types";
+
+type Row = Record<string, unknown>;
+const asRows = <T,>(res: { rows: unknown[] }): T[] => res.rows as unknown as T[];
+
+const OPEN_OFFER_SQL = "used=0 AND (expires_on='' OR expires_on >= date('now'))";
+
+function toUserCard(r: Row): UserCard {
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    id: Number(r.id),
+    card_id: n(r.card_id),
+    custom_name: String(r.custom_name ?? ""),
+    custom_bank: String(r.custom_bank ?? ""),
+    custom_fee: Number(r.custom_fee ?? 0),
+    nickname: String(r.nickname ?? ""),
+    last4: String(r.last4 ?? ""),
+    holder_type: (String(r.holder_type || "primary") as UserCard["holder_type"]),
+    primary_holder: String(r.primary_holder ?? ""),
+    annual_fee_override: n(r.annual_fee_override),
+    fee_month: n(r.fee_month),
+    opened_on: String(r.opened_on ?? ""),
+    credit_limit: n(r.credit_limit),
+    statement_day: n(r.statement_day),
+    due_day: n(r.due_day),
+    balance: n(r.balance),
+    balance_as_of: String(r.balance_as_of ?? ""),
+    status: (String(r.status || "active") as UserCard["status"]),
+    notes: String(r.notes ?? ""),
+    created_at: String(r.created_at ?? ""),
+    updated_at: String(r.updated_at ?? ""),
+  };
+}
+
+/** The user's own row, or null when it does not exist or belongs to someone else. */
+export async function getUserCard(email: string, id: number): Promise<UserCard | null> {
+  await initDb();
+  const r = (await getDb().execute({ sql: "SELECT * FROM user_cards WHERE id=? AND user_email=? LIMIT 1", args: [id, email] })).rows[0];
+  return r ? toUserCard(r as unknown as Row) : null;
+}
+
+export async function listWalletCards(email: string): Promise<WalletCard[]> {
+  await initDb();
+  const db = getDb();
+  const ucs = asRows<Row>(await db.execute({ sql: "SELECT * FROM user_cards WHERE user_email=? ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, id", args: [email] })).map(toUserCard);
+  if (!ucs.length) return [];
+  const catalogIds = [...new Set(ucs.map((u) => u.card_id).filter((x): x is number => x !== null))];
+  const ucIds = ucs.map((u) => u.id);
+  const ph = (n: number) => Array(n).fill("?").join(",");
+
+  const cards = catalogIds.length
+    ? asRows<CardRow>(await db.execute({ sql: `SELECT * FROM cards WHERE id IN (${ph(catalogIds.length)})`, args: catalogIds }))
+    : [];
+  const bens = catalogIds.length
+    ? asRows<BenefitRow>(await db.execute({ sql: `SELECT * FROM card_benefits WHERE card_id IN (${ph(catalogIds.length)}) ORDER BY reward_rate DESC`, args: catalogIds }))
+    : [];
+  const ubens = asRows<UserBenefit>(await db.execute({ sql: `SELECT * FROM user_card_benefits WHERE user_card_id IN (${ph(ucIds.length)}) ORDER BY reward_rate DESC`, args: ucIds }));
+  const offers = asRows<{ user_card_id: number; n: number }>(
+    await db.execute({ sql: `SELECT user_card_id, COUNT(*) n FROM user_card_offers WHERE user_card_id IN (${ph(ucIds.length)}) AND ${OPEN_OFFER_SQL} GROUP BY user_card_id`, args: ucIds })
+  );
+
+  return ucs.map((u) => {
+    const card = cards.find((c) => Number(c.id) === u.card_id) ?? null;
+    const base = card ? Number(card.annual_fee) || 0 : u.custom_fee;
+    return {
+      ...u,
+      display_name: u.nickname || card?.name || u.custom_name || "Card",
+      bank: card?.bank || u.custom_bank,
+      effective_fee: u.annual_fee_override ?? base,
+      card,
+      benefits: card ? bens.filter((b) => Number(b.card_id) === Number(card.id)) : [],
+      user_benefits: ubens.filter((b) => Number(b.user_card_id) === u.id),
+      open_offers: Number(offers.find((o) => Number(o.user_card_id) === u.id)?.n ?? 0),
+    };
+  });
+}
+
+export async function getWalletCard(email: string, id: number): Promise<WalletCard | null> {
+  return (await listWalletCards(email)).find((c) => c.id === id) ?? null;
+}
+
+export function summarizeWallet(cards: WalletCard[], offerValue = 0): WalletSummary {
+  const active = cards.filter((c) => c.status === "active");
+  return {
+    cards: cards.length,
+    active: active.length,
+    annual_fees: active.reduce((s, c) => s + (c.effective_fee || 0), 0),
+    balance: active.reduce((s, c) => s + (c.balance ?? 0), 0),
+    open_offers: cards.reduce((s, c) => s + c.open_offers, 0),
+    open_offer_value: offerValue,
+  };
+}
+
+export async function openOfferValue(email: string): Promise<number> {
+  await initDb();
+  const r = (
+    await getDb().execute({
+      sql: "SELECT COALESCE(SUM(o.amount),0) v FROM user_card_offers o JOIN user_cards u ON u.id=o.user_card_id WHERE u.user_email=? AND o.used=0 AND (o.expires_on='' OR o.expires_on >= date('now'))",
+      args: [email],
+    })
+  ).rows[0] as unknown as { v: number } | undefined;
+  return Number(r?.v ?? 0);
+}

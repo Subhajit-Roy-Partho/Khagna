@@ -12,6 +12,7 @@
  *   npm run crawl:tempe -- --dry-run            # fetch + parse, write nothing
  *   npm run crawl:tempe -- --no-llm             # skip LLM title normalization
  *   npm run crawl:tempe -- --no-serp            # skip Google Shopping backfill
+ *   npm run crawl:tempe -- --timeout=12000 --budget=240000   # per-request / whole-run ms
  */
 import "dotenv/config";
 import { runPipeline, ALL_RETAILERS } from "../src/lib/crawl/pipeline";
@@ -30,13 +31,15 @@ async function main() {
     ALL_RETAILERS) as RetailerId[];
   const queries = arg("queries")?.split(",").map((s) => s.trim()).filter(Boolean);
   const limit = parseInt(arg("limit") || "6", 10) || 6;
-  const timeoutMs = parseInt(arg("timeout") || "25000", 10) || 25000;
+  const timeoutMs = parseInt(arg("timeout") || "12000", 10) || 12000;
+  const budgetMs = parseInt(arg("budget") || "0", 10) || undefined; // total ms; unset = unlimited
 
   const summary = await runPipeline({
     retailers,
     queries,
     limit,
     timeoutMs,
+    budgetMs,
     dryRun: flag("dry-run"),
     useLlm: !flag("no-llm"),
     useSerp: !flag("no-serp"),

@@ -12,6 +12,7 @@ export function getDb(): Client {
   const authToken =
     process.env.tursoAPIkey ||
     process.env.TURSO_AUTH_TOKEN ||
+    process.env.TURSO_TOKEN ||
     process.env.TURSO_API_KEY ||
     "";
   if (!url) throw new Error("Missing Turso URL (tursoURL in .env)");
@@ -119,20 +120,112 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT DEFAULT '',
   image TEXT DEFAULT '',
+  role TEXT DEFAULT 'user',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- ---------- Wallet: a user's own cards (all rows are scoped by user_email) ----------
+CREATE TABLE IF NOT EXISTS user_cards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_email TEXT NOT NULL,
+  card_id INTEGER,
+  custom_name TEXT DEFAULT '',
+  custom_bank TEXT DEFAULT '',
+  custom_fee REAL DEFAULT 0,
+  nickname TEXT DEFAULT '',
+  last4 TEXT DEFAULT '',
+  holder_type TEXT DEFAULT 'primary',
+  primary_holder TEXT DEFAULT '',
+  annual_fee_override REAL,
+  fee_month INTEGER,
+  opened_on TEXT DEFAULT '',
+  credit_limit REAL,
+  statement_day INTEGER,
+  due_day INTEGER,
+  balance REAL,
+  balance_as_of TEXT DEFAULT '',
+  status TEXT DEFAULT 'active',
+  notes TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_user_cards_email ON user_cards(user_email);
+CREATE TABLE IF NOT EXISTS user_card_benefits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_card_id INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  merchant_place TEXT DEFAULT 'any',
+  reward_rate REAL DEFAULT 0,
+  reward_type TEXT DEFAULT 'cashback',
+  cap TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  kind TEXT DEFAULT 'custom',
+  choice_key TEXT DEFAULT '',
+  valid_from TEXT DEFAULT '',
+  valid_to TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ucb_card ON user_card_benefits(user_card_id);
+CREATE TABLE IF NOT EXISTS user_card_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_card_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  kind TEXT DEFAULT 'credit',
+  amount REAL DEFAULT 0,
+  cadence TEXT DEFAULT 'once',
+  expires_on TEXT DEFAULT '',
+  used INTEGER DEFAULT 0,
+  used_on TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_uco_card ON user_card_offers(user_card_id);
+CREATE TABLE IF NOT EXISTS card_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_card_id INTEGER NOT NULL,
+  user_email TEXT NOT NULL,
+  posted_on TEXT NOT NULL,
+  merchant TEXT DEFAULT '',
+  amount REAL NOT NULL,
+  category TEXT DEFAULT 'other',
+  merchant_id TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  source TEXT DEFAULT 'manual',
+  external_id TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_txn_user_date ON card_transactions(user_email, posted_on);
+CREATE INDEX IF NOT EXISTS idx_txn_card ON card_transactions(user_card_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_txn_dedupe ON card_transactions(user_card_id, external_id) WHERE external_id != '';
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_email TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT DEFAULT '',
+  detail TEXT DEFAULT '',
   created_at TEXT DEFAULT (datetime('now'))
 );
 `;
 
-export async function initDb() {
-  const db = getDb();
-  const statements = SCHEMA_SQL.split(";")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const sql of statements) {
-    await db.execute(sql);
+// Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
+// once per server instance (a failed attempt is not cached, so it retries).
+let _ready: Promise<boolean> | null = null;
+
+export function initDb(): Promise<boolean> {
+  if (!_ready) {
+    _ready = (async () => {
+      const db = getDb();
+      const statements = SCHEMA_SQL.split(";")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await db.batch(statements, "write");
+      await migrate();
+      return true;
+    })().catch((e) => {
+      _ready = null;
+      throw e;
+    });
   }
-  await migrate();
-  return true;
+  return _ready;
 }
 
 // Additive migrations for databases created before a column/table existed.
@@ -157,6 +250,14 @@ export async function migrate() {
     if (!tcols.has("author_image")) {
       await db.execute(`ALTER TABLE ${table} ADD COLUMN author_image TEXT DEFAULT ''`);
     }
+  }
+  // users.role: 'user' | 'admin' (older databases have no column)
+  const uinfo = await db.execute("PRAGMA table_info(users)");
+  const ucols = new Set(
+    uinfo.rows.map((r) => String((r as unknown as Record<string, unknown>).name))
+  );
+  if (!ucols.has("role")) {
+    await db.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'");
   }
   // Issuer contact fields on cards (customer care, fraud line, bank website).
   const cinfo = await db.execute("PRAGMA table_info(cards)");

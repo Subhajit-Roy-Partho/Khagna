@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
-import { requireUser } from "@/lib/require-user";
+import { audit, requireAdmin } from "@/lib/require-user";
 
 // GET /api/cards?category=&place=&q=
 export async function GET(req: NextRequest) {
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireAdmin();
     if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();
@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
         sql: "INSERT INTO card_benefits (card_id, category, merchant_place, reward_rate, reward_type, cap, description) VALUES (?,?,?,?,?,?,?)",
         args: [Number(b.card_id), ben.category || "grocery", ben.merchant_place || "any", Number(ben.reward_rate) || 0, ben.reward_type || "cashback", ben.cap || "", ben.description || ""],
       });
+      await audit(auth.user.email, "benefit.add", String(Number(b.card_id)), String(ben.category || "grocery"));
       return NextResponse.json({ ok: true });
     }
     if (!b.name) return NextResponse.json({ ok: false, error: "name required" }, { status: 400 });
@@ -81,6 +82,7 @@ export async function POST(req: NextRequest) {
         args: [cardId, ben.category || "grocery", ben.merchant_place || "any", Number(ben.reward_rate) || 0, ben.reward_type || "cashback", ben.cap || "", ben.description || ""],
       });
     }
+    await audit(auth.user.email, "card.create", `${cardId} ${String(b.name).slice(0, 80)}`);
     return NextResponse.json({ ok: true, id: cardId });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -89,10 +91,10 @@ export async function POST(req: NextRequest) {
 }
 
 // PATCH /api/cards {id, name?, bank?, image_url?, annual_fee?, rating?, apply_url?,
-//   customer_care?, fraud_number?, bank_website?} — edit card details (auth).
+//   customer_care?, fraud_number?, bank_website?} — edit card details (admin only).
 export async function PATCH(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireAdmin();
     if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();
@@ -118,6 +120,7 @@ export async function PATCH(req: NextRequest) {
     }
     args.push(id);
     await db.execute({ sql: `UPDATE cards SET ${fields.join(", ")} WHERE id=?`, args });
+    await audit(auth.user.email, "card.update", String(id), fields.map((f) => f.split("=")[0]).join(","));
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);

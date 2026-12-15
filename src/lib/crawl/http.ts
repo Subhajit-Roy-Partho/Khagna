@@ -1,5 +1,8 @@
-// Resilient HTTP layer for crawling: rotating user agents, timeouts, retries
-// with backoff, optional proxy support, and explicit bot-wall detection.
+// Resilient HTTP layer for crawling: rotating user agents, hard per-request
+// timeouts clamped to a global deadline, a single retry for transient network
+// errors only, and explicit bot-wall detection. A timeout is NEVER retried:
+// bot managers (Akamai at Fry's) tarpit datacenter clients, so a second attempt
+// just burns the function's time budget (this caused the 300 s cron kill).
 
 const USER_AGENTS = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -14,7 +17,15 @@ export type FetchResult = {
   html: string;
   blocked: string | null;
   error?: string;
+  /** The request was aborted by our own timeout (no response at all). */
+  timedOut?: boolean;
+  /** Not attempted: the global time budget (deadline) was already used up. */
+  budgetExhausted?: boolean;
 };
+
+export const DEFAULT_TIMEOUT_MS = 12000;
+/** Below this much remaining budget we do not start a new request. */
+export const MIN_REQUEST_MS = 3000;
 
 // Markers that mean "bot mitigation page", not real content.
 const BLOCK_URL_PATTERNS = [
@@ -55,14 +66,30 @@ function pickUa(seed: number): string {
 
 export async function fetchHtml(
   url: string,
-  opts: { timeoutMs?: number; retries?: number; seed?: number; referer?: string } = {}
+  opts: {
+    timeoutMs?: number;
+    retries?: number;
+    seed?: number;
+    referer?: string;
+    /** Absolute epoch-ms deadline; no request outlives it. */
+    deadline?: number;
+  } = {}
 ): Promise<FetchResult> {
-  const timeoutMs = opts.timeoutMs ?? 25000;
-  const retries = opts.retries ?? 2;
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const retries = opts.retries ?? 1; // transient network errors only; never after a timeout
   let lastError = "";
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const remaining = opts.deadline !== undefined ? opts.deadline - Date.now() : Infinity;
+    if (remaining < MIN_REQUEST_MS) {
+      return {
+        ok: false, status: 0, finalUrl: url, html: "", blocked: null,
+        error: lastError || "time budget exhausted before the request was started",
+        budgetExhausted: true,
+      };
+    }
+    const effective = Math.min(timeoutMs, remaining);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), effective);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
@@ -76,13 +103,22 @@ export async function fetchHtml(
         },
       });
       const finalUrl = res.url || url;
-      const html = await res.text().catch(() => "");
+      const html = await res.text(); // inside the try: the abort timer also covers the body
       const blocked = detectBlock(finalUrl, html);
       return { ok: res.ok && !blocked, status: res.status, finalUrl, html, blocked };
     } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e);
-      // exponential backoff before retry
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      if (controller.signal.aborted) {
+        return {
+          ok: false, status: 0, finalUrl: url, html: "", blocked: null,
+          error: `no response within ${Math.round(effective / 1000)}s (request aborted by our timeout)`,
+          timedOut: true,
+        };
+      }
+      const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
+      lastError = [e instanceof Error ? e.message : String(e), cause?.code ?? cause?.message]
+        .filter(Boolean)
+        .join(": ");
+      if (attempt < retries) await new Promise((r) => setTimeout(r, 800));
     } finally {
       clearTimeout(timer);
     }
