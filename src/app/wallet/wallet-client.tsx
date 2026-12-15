@@ -3,13 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
-  AlertTriangle, ChevronRight, CreditCard, Download, FileSpreadsheet, Plus, Search, Smartphone, Trash2, Wallet,
+  AlertTriangle, ChevronRight, CreditCard, Download, FileSpreadsheet, Plus, Search, Smartphone, Trash2, Upload, Wallet,
 } from "lucide-react";
 import { getOwned } from "@/lib/owned-cards";
 import { HOLDER_TYPES, type WalletCard, type WalletSummary } from "@/lib/wallet-types";
 import AddCardSheet from "@/components/wallet/AddCardSheet";
+import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
+import ImportSheet from "@/components/wallet/ImportSheet";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
+import InsightsPanel from "@/components/wallet/InsightsPanel";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
 import { api, currentPicks, daysToNextDay, feeText, ordinal, rewardLines, slotsFor, todayISO, usd } from "@/components/wallet/wallet-utils";
 
@@ -31,7 +34,7 @@ export default function WalletClient() {
   return <WalletView />;
 }
 
-function Header({ onAdd }: { onAdd?: () => void }) {
+function Header({ onAdd, onImport }: { onAdd?: () => void; onImport?: () => void }) {
   return (
     <div className="page-header">
       <div>
@@ -39,9 +42,16 @@ function Header({ onAdd }: { onAdd?: () => void }) {
         <p className="page-sub">Your cards, fees, offers and spending. Only you can see this.</p>
       </div>
       {onAdd && (
-        <button type="button" className="btn btn-primary" onClick={onAdd}>
-          <Plus size={16} aria-hidden /> Add card
-        </button>
+        <div className="flex gap-2">
+          {onImport && (
+            <button type="button" className="btn btn-secondary" onClick={onImport}>
+              <Upload size={16} aria-hidden /> Import
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={onAdd}>
+            <Plus size={16} aria-hidden /> Add card
+          </button>
+        </div>
       )}
     </div>
   );
@@ -69,6 +79,7 @@ function WalletView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -155,7 +166,7 @@ function WalletView() {
 
   return (
     <div className="grid gap-6">
-      <Header onAdd={() => setAddOpen(true)} />
+      <Header onAdd={() => setAddOpen(true)} onImport={() => setImportOpen(true)} />
       <NoticeBar notice={notice} onClose={clear} />
 
       {showImport && (
@@ -176,7 +187,7 @@ function WalletView() {
         </div>
       )}
 
-      <SummaryStrip loading={loading} summary={summary} />
+      <SummaryStrip loading={loading} summary={summary} cards={cards ?? []} />
 
       {loadError && (
         <div role="alert" className="notice notice-error flex flex-wrap items-center justify-between gap-2">
@@ -234,6 +245,8 @@ function WalletView() {
         </section>
       )}
 
+      {cards && cards.length > 0 && <InsightsPanel />}
+
       <section aria-labelledby="your-data" className="surface surface-pad grid gap-3">
         <div>
           <h2 id="your-data" className="section-title">Your data</h2>
@@ -248,6 +261,15 @@ function WalletView() {
         </div>
       </section>
 
+      <ImportSheet
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onDone={() => {
+          setImportOpen(false);
+          show("ok", "Import finished.");
+          void load();
+        }}
+      />
       {addOpen && (
         <AddCardSheet
           onClose={() => setAddOpen(false)}
@@ -273,7 +295,7 @@ function WalletView() {
   );
 }
 
-function SummaryStrip({ loading, summary }: { loading: boolean; summary: WalletSummary | null }) {
+function SummaryStrip({ loading, summary, cards }: { loading: boolean; summary: WalletSummary | null; cards: WalletCard[] }) {
   if (loading || !summary) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-busy="true" aria-label="Loading summary">
@@ -281,16 +303,21 @@ function SummaryStrip({ loading, summary }: { loading: boolean; summary: WalletS
       </div>
     );
   }
+  const inProgress = cards.filter((c) => c.bonus && c.bonus.status === "active");
+  const remaining = inProgress.reduce((s, c) => s + (c.bonus?.remaining ?? 0), 0);
   const tiles = [
     { label: "Active cards", value: String(summary.active), sub: `${summary.cards} in total` },
-    { label: "Annual fees", value: usd(summary.annual_fees), sub: "per year, as you pay them" },
+    { label: "Annual fees", value: usd(summary.annual_fees), sub: "per year, what you pay" },
     { label: "Balance", value: usd(summary.balance), sub: "outstanding" },
     { label: "Open offers", value: String(summary.open_offers), sub: summary.open_offer_value > 0 ? `${usd(summary.open_offer_value)} to use` : "nothing to use" },
+    ...(inProgress.length > 0
+      ? [{ label: "Bonuses in progress", value: String(inProgress.length), sub: remaining > 0 ? `${usd(remaining)} spend to go` : "no spend left", wide: true }]
+      : []),
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${tiles.length > 4 ? "lg:grid-cols-5" : ""}`}>
       {tiles.map((t) => (
-        <div key={t.label} className="surface min-w-0 p-3.5">
+        <div key={t.label} className={`surface min-w-0 p-3.5 ${"wide" in t && t.wide ? "col-span-2 sm:col-span-4 lg:col-span-1" : ""}`}>
           <dt className="eyebrow">{t.label}</dt>
           <dd className="tnum mt-1 truncate text-xl font-semibold tracking-tight text-ink">{t.value}</dd>
           <dd className="truncate text-[12px] text-ink-mute">{t.sub}</dd>
@@ -339,6 +366,16 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
         )}
         {dueSoon && <span className="badge badge-amber">Due {dueIn === 0 ? "today" : `in ${dueIn} day${dueIn === 1 ? "" : "s"}`}</span>}
       </div>
+
+      {c.bonus && (
+        <div className={`rounded-lg border p-2.5 ${c.bonus.status === "done" ? "border-emerald-200 bg-emerald-50/60" : c.bonus.status === "expired" ? "border-line bg-slate-50" : "border-amber-200 bg-amber-50/60"}`}>
+          <p className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-[12px] font-semibold text-ink">
+            <span className="truncate">{c.bonus.reward ? `${c.bonus.reward} sign-up bonus` : "Sign-up bonus"}</span>
+            <BonusStatusBadge b={c.bonus} />
+          </p>
+          <BonusProgress bonus={c.bonus} />
+        </div>
+      )}
 
       <div className="mt-auto grid gap-0.5 text-[12.5px] text-ink-soft">
         <p className="tnum font-medium text-ink">{feeText(c)}</p>

@@ -85,6 +85,12 @@ export function parseUserCardFields(b: Record<string, unknown>, partial: boolean
   take("balance_as_of", () => dateStr(b.balance_as_of, "Balance date"));
   take("status", () => oneOf(b.status ?? "active", STATUSES, "Status"));
   take("notes", () => noCardNumber(str(b.notes, 1000), "Notes"));
+  take("bonus_text", () => noCardNumber(str(b.bonus_text, 160), "Bonus"));
+  take("bonus_reward", () => noCardNumber(str(b.bonus_reward, 80), "Bonus reward"));
+  take("bonus_target_spend", () => nullableNum(b.bonus_target_spend, "Bonus target spend", 0, 1_000_000));
+  take("bonus_deadline", () => dateStr(b.bonus_deadline, "Bonus deadline"));
+  take("bonus_spent", () => nullableNum(b.bonus_spent, "Bonus spent", 0, 10_000_000));
+  take("bonus_done", () => (b.bonus_done === true || b.bonus_done === 1 || b.bonus_done === "1" || b.bonus_done === "true" ? 1 : 0));
   if (has("custom_name")) out.custom_name = noCardNumber(str(b.custom_name, 80), "Name");
   if (has("custom_bank")) out.custom_bank = str(b.custom_bank, 80);
   if (has("custom_fee")) out.custom_fee = num(b.custom_fee, "Annual fee", 0, 5000);
@@ -119,6 +125,12 @@ export function parseOffer(b: Record<string, unknown>, partial: boolean) {
   if (!partial || has("cadence")) out.cadence = oneOf(b.cadence ?? "once", OFFER_CADENCES, "Cadence");
   if (!partial || has("expires_on")) out.expires_on = dateStr(b.expires_on, "Expiry");
   if (!partial || has("notes")) out.notes = noCardNumber(str(b.notes, 500), "Notes");
+  if (!partial || has("merchant")) out.merchant = noCardNumber(str(b.merchant, 80), "Merchant");
+  const flag = (v: unknown) => (v === true || v === 1 || v === "1" || v === "true" ? 1 : 0);
+  if (!partial || has("activation_required")) out.activation_required = flag(b.activation_required);
+  if (!partial || has("activated")) out.activated = flag(b.activated);
+  if (has("activated_on")) out.activated_on = dateStr(b.activated_on, "Activated on");
+  if (!partial || has("share")) out.share = b.share === undefined ? 1 : flag(b.share);
   return out;
 }
 

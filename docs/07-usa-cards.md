@@ -4,7 +4,7 @@ Researched **2026-09-27** from issuer pages (Amex, Capital One, Chase, Citi,
 Wells Fargo, U.S. Bank, Discover, Venmo, PayPal) + Forbes Advisor / CNBC
 Select / Bankrate / CNN Underscored / Money.com / NerdWallet roundups.
 
-## Coverage (44 cards, 133 benefits)
+## Coverage (54 cards)
 
 | Card | Bank | Fee | Grocery earn |
 |---|---|---|---|

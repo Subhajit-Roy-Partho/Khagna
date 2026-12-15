@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Gift, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
-import type { UserOffer } from "@/lib/wallet-types";
+import { Check, Gift, Pencil, Plus, RotateCcw, Trash2, Zap } from "lucide-react";
+import type { OfferKind, UserOffer } from "@/lib/wallet-types";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
-import { CADENCES, OFFER_KINDS, OfferSheet, type OfferPayload } from "@/components/wallet/OfferForm";
+import CommunityOffers from "@/components/wallet/CommunityOffers";
+import { CADENCES, OFFER_KINDS, OfferSheet, type OfferPayload, type OfferPrefill } from "@/components/wallet/OfferForm";
 import { api, daysUntil, fmtDate, todayISO, usd } from "@/components/wallet/wallet-utils";
 
 const fetchOffers = (cardId: number) => api<{ offers: UserOffer[] }>(`/api/wallet/${cardId}/offers`);
@@ -12,21 +13,27 @@ function expiryBadge(o: UserOffer) {
   const d = daysUntil(o.expires_on);
   if (d === null) return null;
   if (d < 0) return <span className="badge badge-red">Expired {fmtDate(o.expires_on)}</span>;
-  const text = d === 0 ? "Expires today" : `Expires in ${d} day${d === 1 ? "" : "s"}`;
-  return <span className={`badge ${d < 30 ? "badge-amber" : ""}`}>{text}</span>;
+  const when = d === 0 ? "today" : `in ${d} day${d === 1 ? "" : "s"}`;
+  return (
+    <span className={`badge ${d <= 30 ? "badge-amber" : ""} ${d <= 7 ? "!font-bold" : ""}`}>
+      Expires {fmtDate(o.expires_on)} ({when})
+    </span>
+  );
 }
 
 export default function OffersTab({
-  cardId, notify, onChanged,
+  cardId, catalogId, notify, onChanged,
 }: {
   cardId: number;
+  /** catalog card id (null for a custom card): enables sharing and community offers */
+  catalogId: number | null;
   notify: (kind: "ok" | "error", text: string) => void;
   /** open-offer counts changed: refresh the card */
   onChanged: () => Promise<void>;
 }) {
   const [offers, setOffers] = useState<UserOffer[] | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [sheet, setSheet] = useState<{ initial: UserOffer | null } | null>(null);
+  const [sheet, setSheet] = useState<{ initial: UserOffer | null; prefill?: OfferPrefill } | null>(null);
   const [del, setDel] = useState<UserOffer | null>(null);
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState("");
@@ -90,6 +97,17 @@ export default function OffersTab({
     }
   }
 
+  async function markActivated(o: UserOffer) {
+    const before = offers;
+    setOffers((cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, activated: 1, activated_on: todayISO() } : x)));
+    const r = await api(`/api/wallet/${cardId}/offers`, { method: "PATCH", body: { offer_id: o.id, activated: 1, activated_on: todayISO() } });
+    if (r.ok) notify("ok", `Marked "${o.title}" as activated.`);
+    else {
+      setOffers(before);
+      notify("error", r.error);
+    }
+  }
+
   async function remove() {
     if (!del) return;
     setDelBusy(true);
@@ -143,9 +161,11 @@ export default function OffersTab({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className={`break-words text-[15px] font-semibold text-ink ${o.used ? "line-through" : ""}`}>{o.title}</p>
+                    {o.merchant && <p className="break-words text-[12.5px] text-ink-soft">{o.merchant}</p>}
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span className="badge badge-blue">{kind}</span>
                       <span className="badge">{cadence}</span>
+                      {o.activation_required ? (o.activated ? <span className="badge badge-brand">Activated</span> : <span className="badge badge-amber">Needs activation</span>) : null}
                       {o.used ? <span className="badge badge-brand">Used{o.used_on ? ` ${fmtDate(o.used_on)}` : ""}</span> : expiryBadge(o)}
                     </div>
                   </div>
@@ -153,13 +173,18 @@ export default function OffersTab({
                 </div>
                 {o.notes && <p className="mt-1.5 break-words text-[12.5px] text-ink-soft">{o.notes}</p>}
                 <div className="mt-2.5 flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-secondary btn-sm min-h-[40px]" onClick={() => void toggleUsed(o)}>
+                  <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => void toggleUsed(o)}>
                     {o.used ? <><RotateCcw size={14} aria-hidden /> Mark unused</> : <><Check size={14} aria-hidden /> Mark used</>}
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm min-h-[40px]" onClick={() => setSheet({ initial: o })}>
+                  {o.activation_required && !o.activated && !o.used ? (
+                    <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => void markActivated(o)}>
+                      <Zap size={14} aria-hidden /> Mark activated
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={() => setSheet({ initial: o })}>
                     <Pencil size={14} aria-hidden /> Edit
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm min-h-[40px] text-red-700" aria-label={`Delete ${o.title}`} onClick={() => { setDelError(""); setDel(o); }}>
+                  <button type="button" className="btn btn-ghost btn-sm min-h-[44px] text-red-700" aria-label={`Delete ${o.title}`} onClick={() => { setDelError(""); setDel(o); }}>
                     <Trash2 size={14} aria-hidden /> Delete
                   </button>
                 </div>
@@ -170,8 +195,20 @@ export default function OffersTab({
       )}
 
       {sheet && (
-        <OfferSheet open initial={sheet.initial} onClose={() => setSheet(null)} onSubmit={(p) => submit(p, sheet.initial)} />
+        <OfferSheet open initial={sheet.initial} prefill={sheet.prefill} shareable={catalogId !== null} onClose={() => setSheet(null)} onSubmit={(p) => submit(p, sheet.initial)} />
       )}
+
+      <div className="mt-2 border-t border-line pt-5">
+        <CommunityOffers
+          cardId={catalogId}
+          onAddToMine={(o) =>
+            setSheet({
+              initial: null,
+              prefill: { title: o.title, kind: o.kind as OfferKind, amount: o.amount, expires_on: o.expires_on, merchant: o.merchant, activation_required: o.activation_required ? 1 : 0 },
+            })
+          }
+        />
+      </div>
       {del && (
         <ConfirmDialog
           open

@@ -161,7 +161,7 @@ function CardView({ id }: { id: number }) {
               aria-controls={`panel-${t.id}`}
               tabIndex={on ? 0 : -1}
               onClick={() => go(t.id)}
-              className={`min-h-[40px] flex-1 !px-2 ${on ? "!bg-white !text-ink !shadow-sm" : ""}`}
+              className={`min-h-[44px] flex-1 !px-2 ${on ? "!bg-white !text-ink !shadow-sm" : ""}`}
             >
               {t.label}
             </button>
@@ -172,7 +172,7 @@ function CardView({ id }: { id: number }) {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={0} className="min-w-0 outline-none">
         {tab === "overview" && <OverviewTab card={card} slots={slots} reload={load} update={update} notify={show} />}
         {tab === "transactions" && <TransactionsPanel cardId={card.id} cardName={card.display_name} />}
-        {tab === "offers" && <OffersTab cardId={card.id} notify={show} onChanged={load} />}
+        {tab === "offers" && <OffersTab cardId={card.id} catalogId={card.card_id} notify={show} onChanged={load} />}
         {tab === "settings" && <SettingsTab key={card.updated_at} card={card} reload={load} notify={show} />}
       </div>
     </div>

@@ -112,6 +112,34 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
       ],
     },
   ],
+  // Source: PayPal rewards page (researched 2026-12-15): the monthly category is a PayPal DEBIT card feature.
+  "paypal|paypal debit mastercard": [
+    {
+      key: "monthly_5", label: "Your 5% category this month", picks: 1,
+      help: "Choose the category in the PayPal app each month. 5% back is earned as points on up to $1,000 of spend in it.",
+      rate: 5, reward_type: "points", period: "monthly", cap: "up to $1,000 per month in the chosen category", activation: false,
+      options: [
+        { id: "grocery", label: "Groceries", category: "grocery", place: "grocery" },
+        { id: "fuel", label: "Fuel", category: "fuel", place: "any" },
+        { id: "dining", label: "Dining", category: "dining", place: "any" },
+        { id: "online", label: "Online shopping", category: "online", place: "online" },
+        { id: "pharmacy", label: "Drugstores", category: "pharmacy", place: "any" },
+        { id: "transit", label: "Transit & rideshare", category: "transit", place: "any" },
+      ],
+    },
+  ],
+  // Source: bilt.com/card offer terms (researched 2026-12-15). Locked for the calendar year after the first 30 days.
+  "bilt|bilt obsidian": [
+    {
+      key: "choice_3x", label: "Your 3x category", picks: 1,
+      help: "Dining by default. Changeable once within 30 days of opening, then locked for the calendar year. Grocery is capped at $25,000 per year.",
+      rate: 3, reward_type: "points", period: "annual", cap: "grocery up to $25,000 per calendar year, then 1x", activation: false,
+      options: [
+        { id: "dining", label: "Dining", category: "dining", place: "any" },
+        { id: "grocery", label: "Grocery", category: "grocery", place: "supermarkets" },
+      ],
+    },
+  ],
   "citi|custom cash": [
     {
       key: "top_category", label: "Your top spending category", picks: 1,

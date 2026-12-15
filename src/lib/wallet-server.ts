@@ -1,6 +1,7 @@
 // Server-side wallet queries. EVERY function takes the signed-in user's
 // lower-cased email and scopes by it, so one user can never read or write
 // another user's cards. API routes must call requireUser() and pass user.email.
+import { bonusProgress } from "./signup-bonus";
 import { getDb, initDb } from "./db";
 import type { BenefitRow, CardRow } from "./card-match";
 import type { UserCard, UserBenefit, WalletCard, WalletSummary } from "./wallet-types";
@@ -32,6 +33,12 @@ function toUserCard(r: Row): UserCard {
     balance_as_of: String(r.balance_as_of ?? ""),
     status: (String(r.status || "active") as UserCard["status"]),
     notes: String(r.notes ?? ""),
+    bonus_text: String(r.bonus_text ?? ""),
+    bonus_reward: String(r.bonus_reward ?? ""),
+    bonus_target_spend: n(r.bonus_target_spend),
+    bonus_deadline: String(r.bonus_deadline ?? ""),
+    bonus_spent: n(r.bonus_spent),
+    bonus_done: Number(r.bonus_done ?? 0) ? 1 : 0,
     created_at: String(r.created_at ?? ""),
     updated_at: String(r.updated_at ?? ""),
   };
@@ -64,6 +71,14 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
     await db.execute({ sql: `SELECT user_card_id, COUNT(*) n FROM user_card_offers WHERE user_card_id IN (${ph(ucIds.length)}) AND ${OPEN_OFFER_SQL} GROUP BY user_card_id`, args: ucIds })
   );
 
+  // purchases since opening, used for sign-up bonus progress when the holder gives no manual figure
+  const spentRows = asRows<{ user_card_id: number; s: number }>(
+    await db.execute({
+      sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) GROUP BY t.user_card_id",
+      args: [email],
+    })
+  );
+
   return ucs.map((u) => {
     const card = cards.find((c) => Number(c.id) === u.card_id) ?? null;
     const base = card ? Number(card.annual_fee) || 0 : u.custom_fee;
@@ -76,6 +91,7 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
       benefits: card ? bens.filter((b) => Number(b.card_id) === Number(card.id)) : [],
       user_benefits: ubens.filter((b) => Number(b.user_card_id) === u.id),
       open_offers: Number(offers.find((o) => Number(o.user_card_id) === u.id)?.n ?? 0),
+      bonus: bonusProgress(u, card, Number(spentRows.find((x) => Number(x.user_card_id) === u.id)?.s ?? 0)),
     };
   });
 }

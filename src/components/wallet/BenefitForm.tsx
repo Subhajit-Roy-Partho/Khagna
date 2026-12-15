@@ -22,7 +22,7 @@ export const emptyBenefit = (): BenefitDraft => ({
 });
 
 export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
-export const placeLabel = (id: string) => (id === "any" ? "Anywhere in the category" : id.charAt(0).toUpperCase() + id.slice(1));
+export const placeLabel = (id: string) => (id === "any" ? "Anywhere" : id.charAt(0).toUpperCase() + id.slice(1));
 
 export function validateBenefit(b: BenefitDraft): string {
   const r = numOrNull(b.reward_rate);
@@ -74,9 +74,9 @@ export default function BenefitForm({
                 type="button"
                 aria-pressed={value.reward_type === t}
                 onClick={() => set("reward_type", t)}
-                className="min-h-[40px] flex-1 !px-1 capitalize"
+                className="min-h-[44px] flex-1 !px-1 capitalize"
               >
-                {t === "cashback" ? "Cash %" : t}
+                {t === "cashback" ? "Cash" : t}
               </button>
             ))}
           </div>
@@ -128,9 +128,9 @@ export function BenefitSheet({
       description="Rewards the catalog does not list, such as a 5% groceries offer on a PayPal card."
       dismissible={!busy}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex gap-2 sm:justify-end">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" form="benefit-sheet-form" className="btn btn-primary" disabled={invalid || busy}>{busy ? "Saving…" : "Save benefit"}</button>
+          <button type="submit" form="benefit-sheet-form" className="btn btn-primary flex-1 sm:flex-none" disabled={invalid || busy}>{busy ? "Saving…" : "Save benefit"}</button>
         </div>
       }
     >

@@ -1,0 +1,74 @@
+# Khagna wallet file, format 1.
+# Save as wallet.yaml and upload or paste it on the Wallet page (Import).
+# Only offers, rewards, activation and expiry belong here. NEVER put full card numbers, CVV,
+# passwords, SSN or account numbers in this file: they are rejected. last4 = the last 4 digits only.
+# Dates are YYYY-MM-DD. Leave a value out (or null) when it is unknown. Do not invent data.
+khagna_wallet: 1
+generated_by: "my AI agent"            # free text, ignored
+cards:
+  # 1) A catalog card (matched by bank + name; "Chase Sapphire Preferred" and "JPMorgan Chase" also work).
+  - card: { bank: "Chase", name: "Freedom Flex" }
+    last4: "1234"                      # quote it: unquoted 0123 is read as a number in some tools
+    holder_type: primary               # primary | authorized_user | joint_holder | additional_card | employee
+    nickname: "Everyday card"
+    opened_on: "2023-04-12"
+    status: active                     # active | closed | frozen
+    signup_bonus:                      # optional: only if the issuer page shows a sign-up bonus for this card
+      text: "Earn $200 after you spend $500 in the first 3 months"
+      reward: "$200"
+      target_spend: 500
+      deadline: "2027-02-28"
+      spent: 120                       # optional, only if the page shows your progress
+      done: false
+    choices:                           # the categories you picked / activated (option id or label)
+      rotating: ["grocery", "Gas stations & EV charging", "dining", "streaming"]
+    offers:
+      - title: "Chase Offer: 10% back at Example Restaurant"
+        kind: offer                    # credit | offer | perk
+        amount: 10                     # dollars (or the percentage for a percent offer; see notes)
+        cadence: once                  # once | monthly | quarterly | semiannual | annual
+        merchant: "Example Restaurant"
+        expires_on: "2027-01-31"
+        activation_required: true
+        activated: true
+        activated_on: "2026-12-10"
+        notes: "Source: Chase app > Offers > Dining. Percent offer, max $20 back."
+        share: true                    # false = do not share this offer anonymously with the community list
+
+  # 2) The same kind of card held as an authorized user, with a monthly credit.
+  - card: { bank: "American Express", name: "Gold Card" }
+    last4: "5678"
+    holder_type: authorized_user
+    primary_holder: "A. Example"
+    annual_fee_override: 0
+    offers:
+      - title: "Monthly dining credit"
+        kind: credit
+        amount: 10
+        cadence: monthly
+        expires_on: "2027-12-31"
+        activation_required: true
+        activated: false
+        used: false
+        notes: "Source: Amex > Benefits > Credits. Enrollment required."
+
+  # 3) U.S. Bank Cash+ with the two 5% categories and the 2% category you chose this quarter.
+  - card: { bank: "U.S. Bank", name: "Cash+ Visa Signature" }
+    choices:
+      choose_5: { picks: ["Fast food", "utilities"], valid_to: "2027-03-31" }
+      choose_2: ["grocery"]
+
+  # 4) A card that is not in the catalog: a custom card with its own benefits.
+  - custom:
+      name: "Example Credit Union Visa"
+      bank: "Example Credit Union"
+      annual_fee: 0
+    last4: "9012"
+    credit_limit: 8000
+    statement_day: 15
+    due_day: 10
+    benefits:
+      - { category: grocery, place: supermarkets, rate: 3, reward_type: cashback, cap: "$1,500 per quarter", description: "3% at supermarkets" }
+      - { category: other, place: any, rate: 1, reward_type: cashback, description: "1% on everything else" }
+    offers:
+      - { title: "Welcome statement credit", kind: credit, amount: 50, cadence: once, expires_on: "2027-06-30", notes: "Source: credit union online banking > Rewards" }

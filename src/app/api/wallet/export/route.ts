@@ -3,6 +3,7 @@ import { getDb, initDb } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
 import { listWalletCards } from "@/lib/wallet-server";
 import { errorResponse } from "@/lib/wallet-validate";
+import { buildWalletExportDoc, dumpWalletYaml } from "@/lib/wallet-import";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const csvCell = (v: unknown) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-// GET /api/wallet/export?format=json|csv : everything Khagna stores about the caller's wallet.
+// GET /api/wallet/export?format=json|csv|yaml : everything Khagna stores about the caller's wallet.
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireUser();
@@ -28,6 +29,11 @@ export async function GET(req: NextRequest) {
         cards.map((c) => [c.display_name, c.bank, c.nickname, c.last4, c.holder_type, c.primary_holder, c.effective_fee, c.status, c.opened_on, c.credit_limit, c.statement_day, c.due_day, c.balance, c.balance_as_of, c.notes].map(csvCell).join(","))
       );
       return new Response(lines.join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="khagna-wallet-${stamp}.csv"` } });
+    }
+    if (req.nextUrl.searchParams.get("format") === "yaml") {
+      // the same format the Import sheet reads, so the file can be edited and re-imported
+      const doc = await buildWalletExportDoc(email);
+      return new Response(dumpWalletYaml(doc), { headers: { "Content-Type": "text/yaml; charset=utf-8", "Content-Disposition": `attachment; filename="khagna-wallet-${stamp}.yaml"` } });
     }
     const ids = cards.map((c) => c.id);
     const ph = ids.map(() => "?").join(",") || "NULL";

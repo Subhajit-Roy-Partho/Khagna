@@ -14,10 +14,13 @@ import {
   Pencil,
   Phone,
   Plus,
+  Gift,
   ShieldAlert,
   Star,
 } from "lucide-react";
 import { getOwned, toggleOwned } from "@/lib/owned-cards";
+import { hasActiveSignup } from "@/lib/signup-bonus";
+import CatalogBonusText from "@/components/wallet/SignupOffer";
 
 const BEN_CATS = ["grocery", "dining", "travel", "fuel", "online", "pharmacy", "other"];
 const BEN_PLACES = ["any", "supermarkets", "grocery", "wholesale", "online", "target", "whole foods", "kroger", "airlines", "anywhere"];
@@ -137,6 +140,8 @@ export default function CardDetailClient({
   const care = String(card.customer_care || "");
   const fraud = String(card.fraud_number || "");
   const site = String(card.bank_website || "");
+  const signup = card as unknown as Parameters<typeof hasActiveSignup>[0] & { signup_conditions?: string; signup_checked?: string; signup_source?: string };
+  const signupLive = hasActiveSignup(signup);
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid gap-5">
@@ -236,6 +241,24 @@ export default function CardDetailClient({
           </div>
         )}
       </section>
+
+      {String(card.signup_text || "") && (
+        <section className={`surface surface-pad ${signupLive ? "border-amber-300 ring-1 ring-amber-200" : ""}`} aria-labelledby="signup-h">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="signup-h" className="section-title flex items-center gap-2"><Gift size={16} className="text-amber-700" aria-hidden /> Sign-up bonus</h2>
+            {signupLive ? <span className="badge badge-amber">Current offer</span> : <span className="badge">Offer ended {String(card.signup_expires || "")}</span>}
+          </div>
+          <div className="mt-2">
+            <CatalogBonusText c={signup} />
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+            {Number(card.signup_spend) > 0 && (<div><dt className="eyebrow">Spend</dt><dd className="tnum font-medium text-ink">${Number(card.signup_spend).toLocaleString("en-US")}</dd></div>)}
+            {Number(card.signup_days) > 0 && (<div><dt className="eyebrow">Window</dt><dd className="tnum font-medium text-ink">{Number(card.signup_days)} days</dd></div>)}
+            {Number(card.signup_amount) > 0 && (<div><dt className="eyebrow">Reward</dt><dd className="tnum font-medium text-ink">{Number(card.signup_amount).toLocaleString("en-US")} {String(card.signup_type || "")}</dd></div>)}
+            {String(card.signup_expires || "") && signupLive && (<div><dt className="eyebrow">Offer ends</dt><dd className="tnum font-medium text-ink">{String(card.signup_expires)}</dd></div>)}
+          </dl>
+        </section>
+      )}
 
       <section className="surface surface-pad">
         <div className="flex flex-wrap items-center justify-between gap-2">

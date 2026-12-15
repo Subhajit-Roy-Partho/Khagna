@@ -37,11 +37,11 @@ export default function ConfirmDialog({
       size="sm"
       dismissible={!busy}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex gap-2 sm:justify-end">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setText(""); onCancel(); }}>Cancel</button>
           <button
             type="button"
-            className="btn bg-red-600 text-white hover:bg-red-700"
+            className="btn flex-1 bg-red-600 text-white hover:bg-red-700 sm:flex-none"
             disabled={!ready || busy}
             onClick={onConfirm}
           >

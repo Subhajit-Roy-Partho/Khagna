@@ -4,12 +4,15 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Check, ChevronDown, CreditCard, ExternalLink, Fuel, Globe, Info, Pill, Plane, Plus, Search,
+  Check, ChevronDown, CreditCard, ExternalLink, Fuel, Gift, Globe, Info, Pill, Plane, Plus, Search,
   ShoppingCart, Trophy, Utensils, Wallet, X, Store, Smartphone, Bus, Clapperboard, type LucideIcon,
 } from "lucide-react";
 import { getOwned, toggleOwned, getOwnedOnly, setOwnedOnly } from "@/lib/owned-cards";
 import { walletRankId, walletToRankable } from "@/lib/wallet-engine";
 import { HOLDER_TYPES, type WalletCard } from "@/lib/wallet-types";
+import { hasActiveSignup } from "@/lib/signup-bonus";
+import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
+import { fmtDate, webHref } from "@/components/wallet/wallet-utils";
 import {
   CATEGORIES, genericFor, merchantById, merchantsFor, money, rankCards, formatRate, rewardLabel, searchMerchants,
   type CardRow, type CardWithBenefits, type CategoryId, type Merchant, type Ranked, type SortMode, type BenefitRow,
@@ -47,6 +50,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
   const [owned, setOwned] = useState<number[]>(() => getOwned());
   const [mineOnly, setMineOnly] = useState(() => getOwnedOnly());
   const [showAll, setShowAll] = useState(false);
+  const [bonusOnly, setBonusOnly] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
 
   const merchant: Merchant = merchantById(sel.merchant) ?? genericFor(sel.cat);
@@ -110,7 +114,8 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
   const walletByRank = useMemo(() => new Map(activeWallet.map((w) => [walletRankId(w), w])), [activeWallet]);
   const mine = useMemo(() => (signedIn && wallet ? new Set(walletByRank.keys()) : new Set(owned)), [signedIn, wallet, walletByRank, owned]);
   const ownedCount = signedIn && wallet ? walletByRank.size : owned.length;
-  const visible = mineOnly ? ranked.filter((r) => mine.has(r.card.id)) : ranked;
+  const bonusCount = useMemo(() => ranked.filter((r) => hasActiveSignup(r.card)).length, [ranked]);
+  const visible = ranked.filter((r) => (!mineOnly || mine.has(r.card.id)) && (!bonusOnly || hasActiveSignup(r.card)));
   const top = ranked[0];
   const bestMine = ranked.find((r) => mine.has(r.card.id));
   const shown = showAll ? visible : visible.slice(0, 8);
@@ -157,10 +162,10 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
         {/* ------------------------------------------------ controls */}
-        <aside className="surface surface-pad grid gap-5 lg:sticky lg:top-20">
+        <aside className="surface surface-pad grid grid-cols-[minmax(0,1fr)] gap-5 lg:sticky lg:top-20">
           <StorePicker merchant={merchant} onPick={pickMerchant} />
 
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="field-label">1 · What are you buying?</legend>
             <div role="radiogroup" aria-label="Spending category" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-2">
               {CATEGORIES.map((c) => {
@@ -188,7 +193,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
           </fieldset>
 
           {merchantsFor(sel.cat).length > 1 && (
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend className="field-label">2 · Which store? <span className="font-normal text-ink-mute">(optional)</span></legend>
               <div className="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
                 {merchantsFor(sel.cat).map((m) => (
@@ -249,9 +254,22 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
                   Best cards for <b className="text-ink">{merchant.generic ? CATEGORIES.find((c) => c.id === merchant.category)?.label : merchant.name}</b>
                   <span className="text-ink-mute"> · {ranked.length} cards compared</span>
                 </p>
-                <div className="segmented" role="group" aria-label="Which cards to show">
-                  <button aria-pressed={!mineOnly} onClick={() => flipMineOnly(false)}>All cards</button>
-                  <button aria-pressed={mineOnly} onClick={() => flipMineOnly(true)}>My cards{ownedCount ? ` (${ownedCount})` : ""}</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {bonusCount > 0 && (
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={bonusOnly}
+                      onClick={() => { setBonusOnly((v) => !v); setShowAll(false); setOpenId(null); }}
+                      title="Only cards with a current sign-up bonus"
+                    >
+                      <Gift size={14} aria-hidden /> Sign-up bonus <span className="tnum opacity-70">{bonusCount}</span>
+                    </button>
+                  )}
+                  <div className="segmented" role="group" aria-label="Which cards to show">
+                    <button aria-pressed={!mineOnly} onClick={() => flipMineOnly(false)}>All cards</button>
+                    <button aria-pressed={mineOnly} onClick={() => flipMineOnly(true)}>My cards{ownedCount ? ` (${ownedCount})` : ""}</button>
+                  </div>
                 </div>
               </div>
 
@@ -283,7 +301,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
 
               {visible.length === 0 && !(mineOnly && ownedCount === 0) && (
                 <p className="rounded-xl border border-dashed border-line-strong p-8 text-center text-sm text-ink-mute">
-                  No card in the catalog earns a bonus here. Try another category or turn on rotating offers.
+                  {bonusOnly ? "No card with a sign-up bonus matches here. Turn off the Sign-up bonus filter to see every card." : "No card in the catalog earns a bonus here. Try another category or turn on rotating offers."}
                 </p>
               )}
 
@@ -437,6 +455,45 @@ function Estimate({ r, spend }: { r: Ranked; spend: number }) {
   );
 }
 
+/** Sign-up bonus of a catalog card; the holder's tracked progress replaces the offer when they own the card. */
+function SignupBlock({ card, wallet, detailed }: { card: CardRow; wallet?: WalletCard; detailed: boolean }) {
+  const offer = hasActiveSignup(card);
+  const tracked = wallet?.bonus ?? null;
+  if (!offer && !tracked) return null;
+  if (tracked) {
+    return (
+      <div className="grid gap-1.5">
+        <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-ink">
+          <Gift size={13} className="text-amber-700" aria-hidden /> Your sign-up bonus{tracked.reward ? `: ${tracked.reward}` : ""} <BonusStatusBadge b={tracked} />
+        </p>
+        <BonusProgress bonus={tracked} label={`${card.name} sign-up bonus progress`} />
+        {wallet && detailed && <Link href={`/wallet/${wallet.id}`} className="text-[12.5px] font-semibold text-brand-strong underline">Open in wallet</Link>}
+      </div>
+    );
+  }
+  const src = webHref(card.signup_source ?? "");
+  return (
+    <div className="grid gap-1">
+      <p className="flex flex-wrap items-center gap-1.5">
+        <span className="badge badge-amber"><Gift size={11} aria-hidden /> Sign-up bonus</span>
+        {!detailed && <span className="min-w-0 truncate text-[12.5px] text-ink-soft">{card.signup_text}</span>}
+      </p>
+      {detailed && (
+        <>
+          <p className="text-sm text-ink">{card.signup_text}{card.signup_text && !/[.!?]$/.test(card.signup_text) ? "." : ""}{card.signup_checked ? ` Checked ${fmtDate(card.signup_checked)}.` : ""} Verify on the issuer page.</p>
+          {card.signup_conditions && <p className="text-[12.5px] text-ink-soft">{card.signup_conditions}</p>}
+          {src && (
+            <a href={src} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1 text-[12.5px] font-semibold text-brand-strong underline sm:min-h-0">
+              Offer source <ExternalLink size={12} aria-hidden />
+            </a>
+          )}
+          {wallet && <Link href={`/wallet/${wallet.id}`} className="text-[12.5px] font-semibold text-brand-strong underline">Track it in your wallet</Link>}
+        </>
+      )}
+    </div>
+  );
+}
+
 function holderBadge(w?: WalletCard) {
   if (!w || w.holder_type === "primary") return null;
   const label = HOLDER_TYPES.find((h) => h.id === w.holder_type)?.label ?? "Member";
@@ -471,7 +528,7 @@ function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
 }) {
   const caveats = benefitCaveats(r);
   return (
-    <article className="surface overflow-hidden border-brand-line shadow-sm">
+    <article className={`surface overflow-hidden shadow-sm ${hasActiveSignup(r.card) || wallet?.bonus ? "border-amber-300 ring-1 ring-amber-200" : "border-brand-line"}`}>
       <div className="flex items-center gap-2 border-b border-brand-line bg-brand-soft px-5 py-2.5 text-[13px] font-semibold text-brand-strong">
         <Trophy size={15} aria-hidden /> Best card for {merchant.generic ? CATEGORIES.find((c) => c.id === merchant.category)?.label.toLowerCase() : merchant.name}
       </div>
@@ -495,6 +552,9 @@ function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
             <div className="mt-2 flex flex-wrap gap-1.5">
               {caveats.map((c) => <span key={c} className="badge badge-amber whitespace-normal text-left">{c}</span>)}
             </div>
+          )}
+          {(hasActiveSignup(r.card) || wallet?.bonus) && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-2.5"><SignupBlock card={r.card} wallet={wallet} detailed /></div>
           )}
         </div>
         <div className="flex items-end justify-between gap-3 sm:block sm:text-right">
@@ -520,8 +580,9 @@ function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, b
   r: Ranked; rank: number; spend: number; open: boolean; onToggle: () => void; mine: boolean; wallet?: WalletCard; signedIn: boolean; busy: boolean; onMine: (id: number) => void;
 }) {
   const caveats = benefitCaveats(r);
+  const hasBonus = hasActiveSignup(r.card) || !!wallet?.bonus;
   return (
-    <li>
+    <li className={hasBonus ? "border-l-4 border-l-amber-400 bg-amber-50/40" : undefined}>
       <button onClick={onToggle} aria-expanded={open} className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-canvas">
         <span className="tnum w-5 shrink-0 text-center text-sm font-semibold text-ink-mute">{rank}</span>
         <CardArt card={r.card} size="sm" />
@@ -535,9 +596,13 @@ function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, b
         </span>
         <ChevronDown size={16} className={`shrink-0 text-ink-mute transition ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
+      {hasBonus && !open && (
+        <div className="px-4 pb-3 sm:pl-[4.25rem]"><SignupBlock card={r.card} wallet={wallet} detailed={false} /></div>
+      )}
       {open && (
         <div className="grid gap-3 border-t border-line bg-canvas px-4 py-4 sm:pl-[4.25rem]">
           <p className="text-sm text-ink-soft">{r.best.benefit.description}</p>
+          {hasBonus && <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5"><SignupBlock card={r.card} wallet={wallet} detailed /></div>}
           {caveats.length > 0 && (
             <div className="flex flex-wrap gap-1.5">{caveats.map((c) => <span key={c} className="badge badge-amber whitespace-normal text-left">{c}</span>)}</div>
           )}

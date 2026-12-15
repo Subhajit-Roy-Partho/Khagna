@@ -35,6 +35,13 @@ export type UserCard = {
   balance_as_of: string;
   status: CardStatus;
   notes: string;
+  /** the holder's own sign-up bonus tracking (all optional) */
+  bonus_text: string;
+  bonus_reward: string;
+  bonus_target_spend: number | null;
+  bonus_deadline: string; // YYYY-MM-DD or ""
+  bonus_spent: number | null; // manual override; null = computed from transactions since opened_on
+  bonus_done: number; // 0 | 1
   created_at: string;
   updated_at: string;
 };
@@ -68,6 +75,16 @@ export type UserOffer = {
   used: number; // 0 | 1
   used_on: string;
   notes: string;
+  /** merchant the offer applies to (free text, e.g. "Target"); '' for card-wide credits */
+  merchant: string;
+  activation_required: number; // 0 | 1
+  activated: number; // 0 | 1
+  activated_on: string;
+  /** manual | import | community */
+  source: string;
+  /** 1 = the offer terms may be submitted to the shared community list (no identity attached) */
+  share: number;
+  community_id: number | null;
   created_at: string;
 };
 
@@ -98,6 +115,8 @@ export type WalletCard = UserCard & {
   benefits: BenefitRow[];
   user_benefits: UserBenefit[];
   open_offers: number;
+  /** progress of the sign-up bonus, null when none is tracked */
+  bonus: import("./signup-bonus").BonusProgress | null;
 };
 
 export type WalletSummary = {

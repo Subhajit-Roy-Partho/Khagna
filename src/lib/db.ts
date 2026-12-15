@@ -176,9 +176,51 @@ CREATE TABLE IF NOT EXISTS user_card_offers (
   used INTEGER DEFAULT 0,
   used_on TEXT DEFAULT '',
   notes TEXT DEFAULT '',
+  merchant TEXT DEFAULT '',
+  activation_required INTEGER DEFAULT 0,
+  activated INTEGER DEFAULT 0,
+  activated_on TEXT DEFAULT '',
+  source TEXT DEFAULT 'manual',
+  share INTEGER DEFAULT 1,
+  community_id INTEGER,
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_uco_card ON user_card_offers(user_card_id);
+CREATE TABLE IF NOT EXISTS community_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id INTEGER NOT NULL,
+  merchant_key TEXT NOT NULL DEFAULT '',
+  merchant TEXT DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  kind TEXT DEFAULT 'offer',
+  amount REAL DEFAULT 0,
+  min_spend REAL DEFAULT 0,
+  max_reward REAL DEFAULT 0,
+  expires_on TEXT DEFAULT '',
+  activation_required INTEGER DEFAULT 0,
+  fingerprint TEXT NOT NULL,
+  status TEXT DEFAULT 'unverified',
+  admin_note TEXT DEFAULT '',
+  first_seen TEXT DEFAULT (datetime('now')),
+  last_seen TEXT DEFAULT (datetime('now')),
+  UNIQUE(card_id, merchant_key, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_co_card ON community_offers(card_id, merchant_key);
+CREATE INDEX IF NOT EXISTS idx_co_status ON community_offers(status);
+CREATE TABLE IF NOT EXISTS community_offer_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  community_id INTEGER NOT NULL,
+  reporter_hash TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(community_id, reporter_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_cor_reporter ON community_offer_reports(reporter_hash, created_at);
+CREATE TABLE IF NOT EXISTS community_offer_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_hash TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_coa_reporter ON community_offer_actions(reporter_hash, created_at);
 CREATE TABLE IF NOT EXISTS card_transactions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_card_id INTEGER NOT NULL,
@@ -264,10 +306,44 @@ export async function migrate() {
   const ccols = new Set(
     cinfo.rows.map((r) => String((r as unknown as Record<string, unknown>).name))
   );
+  // Catalog sign-up bonus (welcome offer) columns.
+  for (const [col, def] of [
+    ["signup_text", "TEXT DEFAULT ''"], ["signup_amount", "REAL"], ["signup_type", "TEXT DEFAULT ''"],
+    ["signup_spend", "REAL"], ["signup_days", "INTEGER"], ["signup_expires", "TEXT DEFAULT ''"],
+    ["signup_conditions", "TEXT DEFAULT ''"], ["signup_source", "TEXT DEFAULT ''"], ["signup_checked", "TEXT DEFAULT ''"],
+  ] as const) {
+    if (!ccols.has(col)) await db.execute(`ALTER TABLE cards ADD COLUMN ${col} ${def}`);
+  }
+  // The holder's own tracked sign-up bonus on user_cards.
+  const uc2 = await db.execute("PRAGMA table_info(user_cards)");
+  const uc2cols = new Set(uc2.rows.map((r) => String((r as unknown as Record<string, unknown>).name)));
+  for (const [col, def] of [
+    ["bonus_text", "TEXT DEFAULT ''"], ["bonus_reward", "TEXT DEFAULT ''"], ["bonus_target_spend", "REAL"],
+    ["bonus_deadline", "TEXT DEFAULT ''"], ["bonus_spent", "REAL"], ["bonus_done", "INTEGER DEFAULT 0"],
+  ] as const) {
+    if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
+  }
   for (const col of ["customer_care", "fraud_number", "bank_website"] as const) {
     if (!ccols.has(col)) {
       await db.execute(`ALTER TABLE cards ADD COLUMN ${col} TEXT DEFAULT ''`);
     }
+  }
+  // Offer fields added for activation tracking + community sharing (user_card_offers).
+  const oinfo = await db.execute("PRAGMA table_info(user_card_offers)");
+  const ocols = new Set(
+    oinfo.rows.map((r) => String((r as unknown as Record<string, unknown>).name))
+  );
+  const offerCols: [string, string][] = [
+    ["merchant", "TEXT DEFAULT ''"],
+    ["activation_required", "INTEGER DEFAULT 0"],
+    ["activated", "INTEGER DEFAULT 0"],
+    ["activated_on", "TEXT DEFAULT ''"],
+    ["source", "TEXT DEFAULT 'manual'"],
+    ["share", "INTEGER DEFAULT 1"],
+    ["community_id", "INTEGER"],
+  ];
+  for (const [col, def] of offerCols) {
+    if (!ocols.has(col)) await db.execute(`ALTER TABLE user_card_offers ADD COLUMN ${col} ${def}`);
   }
   return true;
 }

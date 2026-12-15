@@ -17,6 +17,11 @@ Welcome to the Khagna docs. Start here, then go deeper as needed.
 | [11 — Wallet UI](11-wallet-ui.md) | /wallet screens and components |
 | [12 — Design system & PWA](12-design-and-pwa.md) | Tokens, components, mobile rules, installable app, offline |
 | [13 — Status & handoff](13-status-and-handoff.md) | What is done, what is not, production runbook, known issues |
+| [14 — Community offers](14-community-offers.md) | Shared offers with unverified, reported and conflict badges, moderation |
+| [15 — Wallet import format](15-wallet-import-format.md) | YAML/JSON file an AI agent or script can produce |
+| [16 — Offers capture guide](16-offers-extraction-guide.md) | Safe ways to capture your offers (read the terms warning) |
+| [17 — Data sources](17-data-sources.md) | Plaid, aggregators, issuer APIs, CFPB 1033, export formats, terms |
+| [18 — Sign-up bonuses](18-signup-bonuses.md) | Catalog bonuses, tracking, progress |
 
 **Fastest paths:**
 - *Just want to run it?* → README.md, then `06-deployment.md`.

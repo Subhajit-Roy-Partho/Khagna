@@ -41,7 +41,21 @@ export type UsaCard = {
   customer_care?: string;
   /** lost / stolen / fraud line, only set when confirmed on an issuer-domain page */
   fraud_number?: string;
+  /** current welcome offer, set only when read off the issuer page (see docs/07) */
+  signup?: UsaSignup;
   benefits: UsaCardBenefit[];
+};
+
+export type UsaSignup = {
+  text: string; // "Earn 75,000 points"
+  amount: number | null; // 75000
+  type: "points" | "miles" | "cash" | "credit";
+  spend: number | null; // required spend in USD, 0 = none
+  days: number | null; // window to reach it
+  expires?: string; // offer end date YYYY-MM-DD
+  conditions?: string;
+  source: string; // issuer URL
+  checked: string; // YYYY-MM-DD last verified
 };
 
 export const USA_CARDS_REFRESHED = "2026-12-15";
@@ -209,6 +223,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://capitalone.com",
     customer_care: "1-800-227-4825",
     fraud_number: "1-800-227-4825",
+    signup: { text: "Earn a one-time $200 cash bonus after $500 in purchases within 3 months", amount: 200, type: "cash", spend: 500, days: 90, source: "https://www.capitalone.com/credit-cards/savor/", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "cashback", cap: "excludes superstores like Walmart & Target", description: "3% cash back at grocery stores" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and entertainment" },
@@ -243,6 +258,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://capitalone.com",
     customer_care: "1-800-227-4825",
     fraud_number: "1-800-227-4825",
+    signup: { text: "Earn 75,000 bonus miles after $4,000 in purchases within 3 months", amount: 75000, type: "miles", spend: 4000, days: 90, source: "https://www.capitalone.com/credit-cards/venture/", checked: "2026-12-15" },
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "miles", cap: "hotels & rental cars via Capital One Travel", description: "5x miles on hotels & rental cars" },
       { category: "other", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "", description: "2x miles on every purchase" },
@@ -258,6 +274,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://capitalone.com",
     customer_care: "1-800-227-4825",
     fraud_number: "1-800-227-4825",
+    signup: { text: "Earn 20,000 bonus miles after $500 in purchases within 3 months", amount: 20000, type: "miles", spend: 500, days: 90, source: "https://www.capitalone.com/credit-cards/ventureone/", checked: "2026-12-15" },
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "miles", cap: "hotels & rental cars via Capital One Travel", description: "5x miles on hotels & rental cars" },
       { category: "other", merchant_place: "any", reward_rate: 1.25, reward_type: "miles", cap: "", description: "1.25x miles on every purchase" },
@@ -273,6 +290,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://capitalone.com",
     customer_care: "1-800-227-4825",
     fraud_number: "1-800-227-4825",
+    signup: { text: "Earn a one-time $200 cash bonus after $500 in purchases within 3 months", amount: 200, type: "cash", spend: 500, days: 90, source: "https://www.capitalone.com/credit-cards/quicksilver/", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 1.5, reward_type: "cashback", cap: "", description: "1.5% cash back on every purchase, including groceries" },
     ],
@@ -287,6 +305,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://chase.com",
     customer_care: "1-800-432-3117",
     fraud_number: "1-800-955-9060",
+    signup: { text: "Earn 75,000 points after spending $5,000 in the first 3 months", amount: 75000, type: "points", spend: 5000, days: 90, source: "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "online", reward_rate: 3, reward_type: "points", cap: "excludes Target, Walmart & wholesale clubs", description: "3x Ultimate Rewards points on online grocery purchases" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on dining and select streaming services" },
@@ -304,6 +323,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://chase.com",
     customer_care: "1-800-432-3117",
     fraud_number: "1-800-955-9060",
+    signup: { text: "Earn 100,000 points after spending $6,000 in the first 3 months", amount: 100000, type: "points", spend: 6000, days: 90, source: "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve", checked: "2026-12-15" },
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 8, reward_type: "points", cap: "booked through Chase Travel; $300 annual travel credit", description: "8x points on Chase Travel purchases" },
       { category: "travel", merchant_place: "airlines", reward_rate: 4, reward_type: "points", cap: "flights & hotels booked direct", description: "4x points on flights & hotels booked direct" },
@@ -321,6 +341,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://chase.com",
     customer_care: "1-800-432-3117",
     fraud_number: "1-800-955-9060",
+    signup: { text: "Earn a $200 cash back bonus after spending $500 in the first 3 months", amount: 200, type: "cash", spend: 500, days: 90, source: "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "rotating quarterly categories, up to $1,500/qtr after activation", description: "5% cash back in rotating quarterly categories (groceries appear most years)" },
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and drugstores" },
@@ -338,6 +359,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://chase.com",
     customer_care: "1-800-432-3117",
     fraud_number: "1-800-955-9060",
+    signup: { text: "Earn a $200 cash back bonus after spending $500 in the first 3 months", amount: 200, type: "cash", spend: 500, days: 90, source: "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited", checked: "2026-12-15" },
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% cash back on dining and drugstores" },
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "booked through Chase Travel", description: "5% cash back on travel booked through Chase Travel" },
@@ -372,6 +394,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://chase.com",
     customer_care: "1-800-432-3117",
     fraud_number: "1-800-955-9060",
+    signup: { text: "Earn 70,000 bonus miles after spending $3,000 in the first 3 months (plus 10,000 miles after adding an authorized user)", amount: 70000, type: "miles", spend: 3000, days: 90, conditions: "add an authorized user within 3 months for 10,000 more miles; not available if you hold this card or got its bonus in the past 24 months; page headline shows 'up to 60,000' which conflicts with the offer details, verify at application", source: "https://creditcards.chase.com/travel-credit-cards/united/united-explorer", checked: "2026-12-15" },
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "$0 intro annual fee year 1, then $95", description: "2x United miles on dining" },
       { category: "travel", merchant_place: "any", reward_rate: 2, reward_type: "miles", cap: "United purchases & hotel stays", description: "2x miles on United purchases and hotels" },
@@ -513,6 +536,7 @@ export const USA_CARDS: UsaCard[] = [
     apply_url: "https://www.discover.com/credit-cards/cash-back/it-card/",
     bank_website: "https://discover.com",
     customer_care: "1-800-347-2683",
+    signup: { text: "Earn a $200 statement credit when you spend $500 in the first 3 months", amount: 200, type: "credit", spend: 500, days: 90, conditions: "must apply through this page; credit posts within two billing cycles; not available if you received a new cardmember bonus for this product in the past 48 months", source: "https://www.discover.com/credit-cards/cash-back/it-card/", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "rotating quarterly categories, up to $1,500/qtr after activation", description: "5% cash back in rotating quarterly categories (grocery quarters recur)" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "cashback matched in year 1", description: "1% cash back on all other purchases; all year-1 cashback matched" },
@@ -586,6 +610,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://wellsfargo.com",
     customer_care: "1-800-642-4720",
     fraud_number: "1-800-642-4720",
+    signup: { text: "Earn a $100 cash rewards bonus when you spend $500 in purchases in the first 3 months", amount: 100, type: "cash", spend: 500, days: 90, conditions: "Select Apply now to get the offer", source: "https://creditcards.wellsfargo.com/active-cash-credit-card/", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "", description: "2% cash back on all purchases, including groceries" },
     ],
@@ -600,6 +625,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://wellsfargo.com",
     customer_care: "1-800-642-4720",
     fraud_number: "1-800-642-4720",
+    signup: { text: "Earn 20,000 bonus points when you spend $1,000 in purchases in the first 3 months", amount: 20000, type: "points", spend: 1000, days: 90, conditions: "Select Apply now to get the offer", source: "https://creditcards.wellsfargo.com/autograph-visa-credit-card/", checked: "2026-12-15" },
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on restaurants" },
       { category: "travel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "", description: "3x points on travel" },
@@ -618,6 +644,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://wellsfargo.com",
     customer_care: "1-800-642-4720",
     fraud_number: "1-800-642-4720",
+    signup: { text: "Earn 60,000 bonus points when you spend $4,000 in purchases in the first 3 months", amount: 60000, type: "points", spend: 4000, days: 90, conditions: "Select Apply now to get the offer", source: "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/", checked: "2026-12-15" },
     benefits: [
       { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "hotels", description: "5x points on hotels" },
       { category: "travel", merchant_place: "airlines", reward_rate: 4, reward_type: "points", cap: "airlines", description: "4x points on airlines" },
@@ -635,6 +662,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://wellsfargo.com",
     customer_care: "1-800-642-4720",
     fraud_number: "1-800-642-4720",
+    signup: { text: "Earn $250 in OneKeyCash after $2,000 in purchases in the first 3 months", amount: 250, type: "credit", spend: 2000, days: 90, conditions: "OneKeyCash is not redeemable for cash and only works on Expedia, Hotels.com and Vrbo; select Check now to get the offer", source: "https://creditcards.wellsfargo.com/one-key-credit-card/", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "grocery", reward_rate: 3, reward_type: "points", cap: "", description: "3x OneKeyCash on grocery stores" },
       { category: "fuel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "gas stations", description: "3x on gas stations" },
@@ -651,6 +679,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://usbank.com",
     customer_care: "1-800-285-8585",
     fraud_number: "1-866-821-8411",
+    signup: { text: "Earn 20,000 bonus points after $1,000 in net purchases in the first 90 days", amount: 20000, type: "points", spend: 1000, days: 90, conditions: "Cannot be combined with other bonus offers; existing or previous cardmembers who received this bonus in the last five years are not eligible; points may take 1-2 billing cycles to post", source: "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html", checked: "2026-12-15" },
     benefits: [
       { category: "dining", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "first $2,000 each quarter, then 1x", description: "4x points on dining, takeout and delivery" },
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 2, reward_type: "points", cap: "excludes discount stores, supercenters & wholesale clubs", description: "2x points at grocery stores" },
@@ -683,6 +712,7 @@ export const USA_CARDS: UsaCard[] = [
     bank_website: "https://target.com",
     customer_care: "1-800-424-6888",
     fraud_number: "1-800-424-6888",
+    signup: { text: "Earn $50 in Target Circle Rewards when you spend $50 on qualifying purchases within 60 days of approval", amount: 50, type: "credit", spend: 50, days: 60, conditions: "Credit card only (not the debit card); not for mail-in applications; excludes alcohol, Target and certain gift cards, CVS, clinic and Target Optical purchases", source: "https://www.target.com/circlecard", checked: "2026-12-15" },
     benefits: [
       { category: "grocery", merchant_place: "target", reward_rate: 5, reward_type: "cashback", cap: "Target purchases only", description: "5% off Target purchases, including groceries" },
     ],
@@ -743,6 +773,176 @@ export const USA_CARDS: UsaCard[] = [
     benefits: [
       { category: "grocery", merchant_place: "kroger", reward_rate: 5, reward_type: "cashback", cap: "Kroger family stores: Kroger, Fry's, King Soopers, Ralphs, Fred Meyer, QFC, Harris Teeter, Mariano's, Dillons — see terms", description: "Up to 5% cash back on groceries at Kroger-family stores" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "", description: "1% cash back on all other purchases" },
+    ],
+  },
+  {
+    name: "Altitude Connect",
+    bank: "U.S. Bank",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.5,
+    apply_url: "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html",
+    bank_website: "https://usbank.com",
+    customer_care: "800-285-8585",
+    fraud_number: "866-821-8411",
+    signup: { text: "Earn 20,000 bonus points after $1,000 in net purchases in the first 90 days", amount: 20000, type: "points", spend: 1000, days: 90, conditions: "Cannot be combined with other bonus offers; existing or previous cardmembers who received this bonus in the last five years are not eligible; points may take 1-2 billing cycles to post", source: "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html", checked: "2026-12-15" },
+    benefits: [
+      { category: "travel", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "prepaid hotels & car rentals booked in the U.S. Bank Travel Center", description: "5x points on prepaid hotels and car rentals via the Travel Center" },
+      { category: "travel", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "airlines, hotels, car rental, taxi, trains, cruises", description: "4x points on travel" },
+      { category: "fuel", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "first $1,000 each quarter, then 1x; excludes discount stores & wholesale clubs", description: "4x points at gas stations & EV charging" },
+      { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "points", cap: "", description: "2x points on dining" },
+      { category: "online", merchant_place: "streaming", reward_rate: 2, reward_type: "points", cap: "qualifying streaming subscriptions", description: "2x points on streaming" },
+      { category: "grocery", merchant_place: "supermarkets", reward_rate: 2, reward_type: "points", cap: "wholesale clubs and supercenters earn 1x", description: "2x points at grocery stores & supermarkets" },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1x point on all other purchases" },
+    ],
+  },
+  {
+    name: "Robinhood Gold Card",
+    bank: "Robinhood",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.5,
+    apply_url: "https://robinhood.com/creditcard/",
+    bank_website: "https://robinhood.com",
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "requires Robinhood Gold membership ($50/yr)", description: "3% cash back on every purchase" },
+    ],
+  },
+  {
+    name: "Freedom Rise",
+    bank: "Chase",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.0,
+    apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise",
+    bank_website: "https://chase.com",
+    customer_care: "1-800-432-3117",
+    fraud_number: "1-800-955-9060",
+    signup: { text: "Earn a $25 statement credit for signing up for automatic payments within the first 3 months", amount: 25, type: "credit", spend: 0, days: null, conditions: "enroll in automatic payments within the first 3 months and stay enrolled for at least 90 days; not available to current cardmembers or those who got this card's bonus in the past 24 months", source: "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise", checked: "2026-12-15" },
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 1.5, reward_type: "cashback", cap: "$25 bonus for enabling autopay in first 3 months; the current Chase card for students / new-to-credit (Freedom Student is no longer offered)", description: "1.5% cash back on all purchases" },
+    ],
+  },
+  {
+    name: "Frontier Airlines World Mastercard",
+    bank: "Barclays",
+    image_url: "",
+    annual_fee: 99,
+    rating: 4.0,
+    apply_url: "https://www.barclaysus.com/banking/cards/frontier-airlines-world-mastercard/",
+    bank_website: "https://barclaysus.com",
+    customer_care: "866-839-2435",
+    fraud_number: "866-928-8598",
+    signup: { text: "Earn 50,000 Travel Miles after $500 in purchases and paying the annual fee in full within 90 days", amount: 50000, type: "miles", spend: 500, days: 90, conditions: "pay the $99 annual fee in full; first 90 days from account opening", source: "https://cards.barclaycardus.com/banking/cards/frontier-airlines-world-mastercard/", checked: "2026-12-15" },
+    benefits: [
+      { category: "travel", merchant_place: "airlines", reward_rate: 5, reward_type: "miles", cap: "5x from the card; up to 17x total on Frontier purchases for Frontier Miles members on non-Basic fares", description: "Up to 17x miles on Frontier purchases (5x card + 12x member bonus)" },
+      { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "miles", cap: "eligible restaurant purchases", description: "3x miles on restaurants" },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "miles", cap: "", description: "1x miles on all other purchases" },
+    ],
+  },
+  {
+    name: "Bilt Blue",
+    bank: "Bilt",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.2,
+    apply_url: "https://www.bilt.com/card",
+    bank_website: "https://bilt.com",
+    signup: { text: "Get a $100 Bilt Cash welcome bonus", amount: 100, type: "cash", spend: 0, days: null, conditions: "no spend requirement stated; Bilt Cash spendable on hotels, Lyft rides, Walgreens and more", source: "https://www.bilt.com/card", checked: "2026-12-15" },
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 1.25, reward_type: "points", cap: "Bilt Housing Payments (rent/mortgage) only via Bilt app/site; 0.5X/0.75X/1X/1.25X tiers by Everyday Spend Ratio; 250-point minimum per billing cycle; Housing-on", description: "Earn up to 1.25X Bilt Points on rent and mortgage payments when you select Housing-only rewards (multiplier tiers based on everyday spend ratio)." },
+      { category: "dining", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "up to 4X at Bilt partner restaurants (20,000+ U.S. restaurants); bonus varies by restaurant", description: "Earn up to 4X Bilt Points at Bilt partner restaurants." },
+      { category: "travel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "hotels booked on Bilt Travel Portal", description: "Earn 3X Bilt Points on hotel bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "airlines", reward_rate: 2, reward_type: "points", cap: "flights booked on Bilt Travel Portal", description: "Earn 2X Bilt Points on flight bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "Lyft rides after linking Bilt and Lyft accounts", description: "Earn 3X Bilt Points on Lyft rides after linking Bilt and Lyft accounts." },
+      { category: "travel", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "other travel", description: "Earn 1X Bilt Points on other travel." },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "Earn 1X Bilt Points on other everyday purchases." },
+    ],
+  },
+  {
+    name: "Bilt Obsidian",
+    bank: "Bilt",
+    image_url: "",
+    annual_fee: 95,
+    rating: 4.5,
+    apply_url: "https://www.bilt.com/card",
+    bank_website: "https://bilt.com",
+    signup: { text: "Get a $200 Bilt Cash welcome bonus", amount: 200, type: "cash", spend: 0, days: null, conditions: "no spend requirement stated; Bilt Cash spendable on hotels, Lyft rides, Walgreens and more", source: "https://www.bilt.com/card", checked: "2026-12-15" },
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 1.25, reward_type: "points", cap: "Bilt Housing Payments (rent/mortgage) only via Bilt app/site; 0.5X/0.75X/1X/1.25X tiers by Everyday Spend Ratio; 250-point minimum per billing cycle; Housing-on", description: "Earn up to 1.25X Bilt Points on rent and mortgage payments when you select Housing-only rewards (multiplier tiers based on everyday spend ratio)." },
+      { category: "dining", merchant_place: "any", reward_rate: 6, reward_type: "points", cap: "up to 6X at Bilt partner restaurants (20,000+ U.S. restaurants); bonus varies by restaurant", description: "Earn up to 6X Bilt Points at Bilt partner restaurants." },
+      { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "only if Dining is your selected 3X category (default Dining; selection changeable once within 30 days of account opening, then locked for the calendar year; 1X ", description: "3x points on dining - your choice category (pick Dining or Grocery)" },
+      { category: "grocery", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "only if Grocery is your selected 3X category; up to $25,000 per calendar year (then 1X); selection changeable once within 30 days of account opening, then locke", description: "3x points on grocery - your choice category (pick Dining or Grocery)" },
+      { category: "travel", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "hotels booked on Bilt Travel Portal", description: "Earn 4X Bilt Points on hotel bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "airlines", reward_rate: 3, reward_type: "points", cap: "flights booked on Bilt Travel Portal", description: "Earn 3X Bilt Points on flight bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "any", reward_rate: 2, reward_type: "points", cap: "other travel (Mastercard airline, hotel, motel, resort, cruise line and car rental merchant codes)", description: "Earn 2 Bilt Points per $1 spent on other travel purchases." },
+      { category: "travel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "Lyft rides after linking Bilt and Lyft accounts", description: "Earn 3X Bilt Points on Lyft rides after linking Bilt and Lyft accounts." },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "Earn 1 reward point per $1 spent on other eligible purchases." },
+    ],
+  },
+  {
+    name: "Bilt Palladium",
+    bank: "Bilt",
+    image_url: "",
+    annual_fee: 495,
+    rating: 4.5,
+    apply_url: "https://www.bilt.com/card",
+    bank_website: "https://bilt.com",
+    signup: { text: "Earn 50,000 Bilt Points and Gold Status after $4,000 in purchases in the first 90 days (also $300 Bilt Cash)", amount: 50000, type: "points", spend: 4000, days: 90, conditions: "spend must exclude rent or mortgage payments", source: "https://www.bilt.com/card", checked: "2026-12-15" },
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 1.25, reward_type: "points", cap: "Bilt Housing Payments (rent/mortgage) only via Bilt app/site; 0.5X/0.75X/1X/1.25X tiers by Everyday Spend Ratio; 250-point minimum per billing cycle; Housing-on", description: "Earn up to 1.25X Bilt Points on rent and mortgage payments when you select Housing-only rewards (multiplier tiers based on everyday spend ratio)." },
+      { category: "dining", merchant_place: "any", reward_rate: 5, reward_type: "points", cap: "up to 5X at Bilt partner restaurants (20,000+ U.S. restaurants); bonus varies by restaurant", description: "Earn up to 5X Bilt Points at Bilt partner restaurants." },
+      { category: "travel", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "hotels booked on Bilt Travel Portal", description: "Earn 4X Bilt Points on hotel bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "airlines", reward_rate: 3, reward_type: "points", cap: "flights booked on Bilt Travel Portal", description: "Earn 3X Bilt Points on flight bookings made on the Bilt Travel Portal." },
+      { category: "travel", merchant_place: "any", reward_rate: 2, reward_type: "points", cap: "other travel", description: "Earn 2 Bilt Points per $1 spent on other travel purchases." },
+      { category: "travel", merchant_place: "any", reward_rate: 4, reward_type: "points", cap: "Lyft rides after linking Bilt and Lyft accounts", description: "Earn 4X Bilt Points on Lyft rides after linking Bilt and Lyft accounts." },
+      { category: "other", merchant_place: "any", reward_rate: 2, reward_type: "points", cap: "", description: "Earn 2 Bilt Points (2X Points) on all other eligible purchases." },
+    ],
+  },
+  {
+    name: "Apple Card",
+    bank: "Apple",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.4,
+    apply_url: "https://www.apple.com/apple-card/",
+    bank_website: "https://apple.com",
+    customer_care: "877-255-5923",
+    fraud_number: "877-255-5923",
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "at Apple and select merchants with Apple Pay", description: "3% Daily Cash at Apple and select merchants using Apple Pay" },
+      { category: "other", merchant_place: "any", reward_rate: 2, reward_type: "cashback", cap: "when paying with Apple Pay (no cap)", description: "2% Daily Cash with Apple Pay" },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "physical titanium card", description: "1% Daily Cash with the physical card" },
+    ],
+  },
+  {
+    name: "Cash+ Visa Signature",
+    bank: "U.S. Bank",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.4,
+    apply_url: "",
+    bank_website: "https://usbank.com",
+    customer_care: "800-285-8585",
+    fraud_number: "866-821-8411",
+    signup: { text: "Earn a $200 rewards bonus after $1,000 in eligible purchases in the first 90 days", amount: 200, type: "cash", spend: 1000, days: 90, conditions: "New Cash+ cardmembers only (not existing or previous Cash Rewards accounts); cannot be combined with other bonus offers; bonus may take 1-2 billing cycles to appear", source: "https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html", checked: "2026-12-15" },
+    benefits: [
+      { category: "other", merchant_place: "any", reward_rate: 5, reward_type: "cashback", cap: "your choice category: two picks per quarter, first $2,000 combined, then 1%", description: "5% cash back in your choice category (pick two each quarter)" },
+      { category: "grocery", merchant_place: "grocery", reward_rate: 2, reward_type: "cashback", cap: "your choice of grocery, dining or gas, no cap", description: "2% cash back in your choice category (grocery, dining or gas)" },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "cashback", cap: "", description: "1% cash back on all other purchases" },
+    ],
+  },
+  {
+    name: "PayPal Debit Mastercard",
+    bank: "PayPal",
+    image_url: "",
+    annual_fee: 0,
+    rating: 4.0,
+    apply_url: "",
+    bank_website: "https://paypal.com",
+    benefits: [
+      { category: "grocery", merchant_place: "grocery", reward_rate: 5, reward_type: "points", cap: "your choice category each month (fuel, groceries and more), up to $1,000/month", description: "5% back as points in your chosen monthly choice category" },
+      { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1 point per dollar on other purchases (base rate not verified)" },
     ],
   },
 ];

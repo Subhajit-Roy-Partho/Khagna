@@ -27,5 +27,8 @@ Dynamic route params are Promises in this Next.js version: `{ params }: { params
 | `DELETE /api/wallet/[id]/transactions?txn_id=` or `?all=1` | | `{ok, deleted}` |
 | `GET /api/wallet/insights` | `?month=YYYY-MM` | `{ok, month, total_spend, earned_est, by_category[], by_card[], missed[]}` |
 | `POST /api/wallet/import-local` | `{owned: number[]}` catalog card ids from the old localStorage list | `{ok, added}` |
-| `GET /api/wallet/export` | `?format=json\|csv` | file download |
+| `GET /api/wallet/export` | `?format=json\|csv\|yaml` | file download (yaml re-imports cleanly) |
+| `POST /api/wallet/import` | `{content, format?: yaml\|json\|auto, mode: preview\|apply, on_conflict?: skip\|merge\|replace, skip_errors?}` | plan with per-item create/update/skip/error; apply is one all-or-nothing transaction (see 15) |
+| `GET /api/wallet/import/template` | `?download=1`, `?kind=prompt\|json` | example file or the AI-agent prompt |
+| `GET/POST/DELETE /api/offers/community` | see 14 | shared offers with unverified / reported / conflict badges |
 | `DELETE /api/wallet` | `{confirm:"DELETE"}` | `{ok}` deletes ALL of the caller's wallet data |

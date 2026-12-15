@@ -115,18 +115,18 @@ export function daysToNextDay(day: number): number {
 export type RewardLine = { rate: number; type: string; label: string; text: string; pick: boolean };
 
 const catLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
-const placeSuffix = (p: string) => (p && p !== "any" && p !== "anywhere" ? ` (${p})` : "");
+const placeSuffix = (p: string, cat: string) => (p && p !== "any" && p !== "anywhere" && p !== cat ? ` (${p})` : "");
 
 /** Benefits of a wallet card as short lines: catalog + the user's current picks + custom ones, best first. */
 export function rewardLines(c: Pick<WalletCard, "benefits" | "user_benefits">, today = todayISO()): RewardLine[] {
   const lines: RewardLine[] = [];
   for (const b of c.benefits) {
     if (isConditionalBenefit(b)) continue;
-    lines.push({ rate: b.reward_rate, type: b.reward_type, label: catLabel(b.category) + placeSuffix(b.merchant_place), text: "", pick: false });
+    lines.push({ rate: b.reward_rate, type: b.reward_type, label: catLabel(b.category) + placeSuffix(b.merchant_place, b.category), text: "", pick: false });
   }
   for (const b of c.user_benefits) {
     if (b.valid_to && b.valid_to < today) continue;
-    lines.push({ rate: b.reward_rate, type: b.reward_type, label: catLabel(b.category) + placeSuffix(b.merchant_place), text: "", pick: true });
+    lines.push({ rate: b.reward_rate, type: b.reward_type, label: catLabel(b.category) + placeSuffix(b.merchant_place, b.category), text: "", pick: true });
   }
   const seen = new Set<string>();
   return lines

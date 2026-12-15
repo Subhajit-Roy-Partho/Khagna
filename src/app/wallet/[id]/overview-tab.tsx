@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { CreditCard, ExternalLink, Globe, Phone, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import type { ChoiceSlot } from "@/lib/card-options";
-import { formatRate, rewardLabel } from "@/lib/card-match";
+import { formatRate, isConditionalBenefit, rewardLabel } from "@/lib/card-match";
 import { HOLDER_TYPES, type UserBenefit, type WalletCard } from "@/lib/wallet-types";
 import ChoiceEditor from "@/components/wallet/ChoiceEditor";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { BenefitSheet, categoryLabel, placeLabel } from "@/components/wallet/BenefitForm";
+import BonusSection from "./bonus-section";
 import { api, feeText, fmtDate, ordinal, telHref, todayISO, usd, webHref } from "@/components/wallet/wallet-utils";
 
 type Row = {
@@ -18,6 +19,7 @@ type Row = {
   cap: string;
   source: "catalog" | "pick" | "custom";
   ended: string;
+  conditional?: boolean;
   benefitId?: number;
 };
 
@@ -36,13 +38,15 @@ export default function OverviewTab({
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState("");
 
+  const whereOf = (category: string, place: string) =>
+    !place || place === "any" || place === "anywhere" || place === category ? categoryLabel(category) : `${categoryLabel(category)} · ${placeLabel(place)}`;
   const rows: Row[] = [
     ...card.benefits.map((b): Row => ({
-      key: `c${b.id}`, rate: b.reward_rate, type: b.reward_type, where: `${categoryLabel(b.category)} · ${placeLabel(b.merchant_place)}`,
-      text: b.description, cap: b.cap, source: "catalog", ended: "",
+      key: `c${b.id}`, rate: b.reward_rate, type: b.reward_type, where: whereOf(b.category, b.merchant_place),
+      text: b.description, cap: b.cap, source: "catalog", ended: "", conditional: isConditionalBenefit(b),
     })),
     ...card.user_benefits.map((b): Row => ({
-      key: `u${b.id}`, rate: b.reward_rate, type: b.reward_type, where: `${categoryLabel(b.category)} · ${placeLabel(b.merchant_place)}`,
+      key: `u${b.id}`, rate: b.reward_rate, type: b.reward_type, where: whereOf(b.category, b.merchant_place),
       text: b.description, cap: b.cap, source: b.kind === "choice" ? "pick" : "custom",
       ended: b.valid_to && b.valid_to < today ? b.valid_to : "", benefitId: b.id,
     })),
@@ -134,6 +138,8 @@ export default function OverviewTab({
         </div>
       </section>
 
+      <BonusSection card={card} reload={reload} notify={notify} />
+
       {slots.length > 0 && (
         <section aria-labelledby="choices-h" className="grid gap-3">
           <h2 id="choices-h" className="section-title">Categories you choose</h2>
@@ -185,6 +191,7 @@ export default function OverviewTab({
                           <span className="font-medium text-ink">{r.where}</span>
                           {r.source === "pick" && <span className="badge badge-brand">Your pick</span>}
                           {r.source === "custom" && <span className="badge badge-blue">Custom</span>}
+                          {r.conditional && <span className="badge badge-amber">Conditional</span>}
                           {r.ended && <span className="badge badge-red">Ended {fmtDate(r.ended)}</span>}
                         </div>
                         {r.text && <p className="mt-0.5 break-words text-[12.5px] text-ink-soft">{r.text}</p>}

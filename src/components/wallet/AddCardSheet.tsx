@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, CreditCard, PencilLine, Plus, Search, Trash2 } from "lucide-react";
 import type { BenefitRow, CardRow } from "@/lib/card-match";
 import { getCardOptions } from "@/lib/card-options";
+import { addDays, hasActiveSignup } from "@/lib/signup-bonus";
 import Sheet from "./Sheet";
 import ChoiceEditor from "./ChoiceEditor";
 import BenefitForm, { benefitPayload, emptyBenefit, validateBenefit, type BenefitDraft } from "./BenefitForm";
@@ -39,6 +40,7 @@ export default function AddCardSheet({
   const [form, setForm] = useState<CardForm>(EMPTY_CARD_FORM);
   const [custom, setCustom] = useState({ name: "", bank: "", fee: "0" });
   const [customBens, setCustomBens] = useState<BenefitDraft[]>([]);
+  const [bonus, setBonus] = useState({ text: "", reward: "", target: "", deadline: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{ id: number; bank: string; name: string; url: string } | null>(null);
@@ -84,7 +86,9 @@ export default function AddCardSheet({
     if (customFee === null || Number.isNaN(customFee) || customFee < 0) customErrors.fee = "Enter an annual fee of $0 or more.";
     if (customBens.some((b) => validateBenefit(b))) customErrors.benefits = "Fix the reward rate on each benefit.";
   }
-  const canSave = Object.keys(cardErrors).length === 0 && Object.keys(customErrors).length === 0 && !saving;
+  const bonusTarget = numOrNull(bonus.target);
+  const bonusErr = bonusTarget !== null && (Number.isNaN(bonusTarget) || bonusTarget < 0) ? "Enter $0 or more, or leave empty." : "";
+  const canSave = !bonusErr && Object.keys(cardErrors).length === 0 && Object.keys(customErrors).length === 0 && !saving;
 
   function choose(p: Picked) {
     setPicked(p);
@@ -96,7 +100,11 @@ export default function AddCardSheet({
     if (!picked || !canSave) return;
     setSaving(true);
     setError("");
-    const base = formToPayload(form, "create");
+    const base: Record<string, unknown> = formToPayload(form, "create");
+    if (bonus.text.trim()) base.bonus_text = bonus.text.trim();
+    if (bonus.reward.trim()) base.bonus_reward = bonus.reward.trim();
+    if (bonusTarget !== null) base.bonus_target_spend = bonusTarget;
+    if (bonus.deadline) base.bonus_deadline = bonus.deadline;
     const body: Record<string, unknown> =
       picked.kind === "catalog"
         ? { ...base, card_id: picked.card.id }
@@ -134,11 +142,11 @@ export default function AddCardSheet({
   let footer: React.ReactNode = null;
   if (step === "details") {
     footer = (
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+      <div className="flex gap-2 sm:justify-between">
         <button type="button" className="btn btn-secondary" onClick={() => setStep("pick")} disabled={saving}>
           <ArrowLeft size={15} aria-hidden /> Back
         </button>
-        <button type="button" className="btn btn-primary" onClick={save} disabled={!canSave}>
+        <button type="button" className="btn btn-primary flex-1 sm:flex-none" onClick={save} disabled={!canSave}>
           {saving ? "Saving…" : "Save card"}
         </button>
       </div>
@@ -285,6 +293,44 @@ export default function AddCardSheet({
             mode="create"
             catalogFee={picked.kind === "catalog" ? picked.card.annual_fee : customFee !== null && !Number.isNaN(customFee) ? customFee : undefined}
           />
+          <details className="rounded-xl border border-line p-3.5">
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-ink">Sign-up bonus (optional)</summary>
+            <div className="mt-2 grid gap-3">
+              <p className="text-[12.5px] text-ink-mute">Track a welcome bonus with a spend target. You can also do this later from the card page.</p>
+              {picked.kind === "catalog" && hasActiveSignup(picked.card) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm justify-self-start"
+                  onClick={() => {
+                    const c = picked.card;
+                    const days = Number(c.signup_days ?? 0);
+                    setBonus({
+                      text: c.signup_text ?? "",
+                      reward: c.signup_amount ? `${Number(c.signup_amount).toLocaleString("en-US")} ${c.signup_type ?? ""}`.trim() : "",
+                      target: Number(c.signup_spend ?? 0) > 0 ? String(c.signup_spend) : "",
+                      deadline: days > 0 && form.opened_on ? addDays(form.opened_on, days) : "",
+                    });
+                  }}
+                >
+                  Fill from the catalog offer
+                </button>
+              )}
+              <Field label="Offer text">
+                <input className="input" value={bonus.text} maxLength={160} onChange={(e) => setBonus({ ...bonus, text: e.target.value })} placeholder="Earn 60,000 points after $4,000 in 3 months" autoComplete="off" />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Reward">
+                  <input className="input" value={bonus.reward} maxLength={80} onChange={(e) => setBonus({ ...bonus, reward: e.target.value })} placeholder="60,000 points" autoComplete="off" />
+                </Field>
+                <Field label="Target spend ($)" error={bonusErr}>
+                  <input className="input tnum" inputMode="decimal" value={bonus.target} onChange={(e) => setBonus({ ...bonus, target: e.target.value })} placeholder="4000" autoComplete="off" />
+                </Field>
+              </div>
+              <Field label="Deadline">
+                <input type="date" className="input" value={bonus.deadline} onChange={(e) => setBonus({ ...bonus, deadline: e.target.value })} />
+              </Field>
+            </div>
+          </details>
           {error && <p role="alert" className="notice notice-error">{error}</p>}
         </div>
       )}

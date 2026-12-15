@@ -169,6 +169,16 @@ export type CardRow = {
   customer_care: string;
   fraud_number: string;
   bank_website: string;
+  /** current welcome offer (optional: only catalog rows that have one) */
+  signup_text?: string;
+  signup_amount?: number | null;
+  signup_type?: string; // points | miles | cash | credit
+  signup_spend?: number | null; // spend required, USD (0 = none)
+  signup_days?: number | null; // window to reach it
+  signup_expires?: string; // offer end date YYYY-MM-DD or ""
+  signup_conditions?: string;
+  signup_source?: string;
+  signup_checked?: string; // date the offer was last verified
 };
 
 export type CardWithBenefits = { card: CardRow; benefits: BenefitRow[] };
