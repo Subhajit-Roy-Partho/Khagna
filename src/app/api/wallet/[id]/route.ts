@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
-import { getWalletCard } from "@/lib/wallet-server";
+import { getWalletCard, withBonusDefaults } from "@/lib/wallet-server";
 import { getCardOptions } from "@/lib/card-options";
 import { ValidationError, errorResponse, parseUserCardFields } from "@/lib/wallet-validate";
 
@@ -32,9 +32,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if ("error" in auth) return auth.error;
     const id = await ownedId(ctx);
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const fields = parseUserCardFields(b, true);
+    const parsed = parseUserCardFields(b, true);
+    if (!Object.keys(parsed).length) throw new ValidationError("Nothing to update.");
+    // a bonus never has a blank deadline: assume one (flagged) when the user gave none
+    const fields = await withBonusDefaults(auth.user.email, id, null, parsed);
     const keys = Object.keys(fields);
-    if (!keys.length) throw new ValidationError("Nothing to update.");
     const r = await getDb().execute({
       sql: `UPDATE user_cards SET ${keys.map((k) => `${k}=?`).join(", ")}, updated_at=datetime('now') WHERE id=? AND user_email=?`,
       args: [...Object.values(fields), id, auth.user.email],

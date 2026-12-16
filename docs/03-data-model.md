@@ -56,6 +56,19 @@ Card + one row per perk: `category` (grocery/dining/travel/fuel/…),
 `merchant_place` (`any` matches everything), `reward_rate`, `reward_type`
 (cashback/miles/points), `cap`, `description`.
 
+### card_extras / user_extra_state / suggestions (docs/19)
+- `card_extras`: extra benefits (shopping portals, extensions, activation perks). Exactly one of `card_id` (one card) or `bank`
+  (every card of that bank; stored with the catalog's spelling, matched case-insensitively). `expires_on` is NOT NULL and always a
+  valid `YYYY-MM-DD`. `status` active | removed (soft remove, nothing is deleted), `verified` 0/1, `source` admin | community,
+  `created_by` = reporter HMAC or `'admin'` (never returned by any API). Indexes on card_id, bank, (status, expires_on).
+- `user_extra_state`: one row per (user_id, extra_id): `activated`, `activated_on`, `hidden`. `user_id` is `users.id`.
+- `suggestions`: change / wrong / expired / remove / other reports on an extra, benefit, sign-up bonus (`signup` = a catalog card),
+  community offer, card or nothing (`other`). `reporter_hash` is the same HMAC as community offers (`src/lib/reporter.ts`) and is
+  never returned, not even to admins. `UNIQUE(target_type, target_id, kind, reporter_hash)`: one vote per person per target and kind
+  (for `other` the target_id is NULL and the dedupe is done in code). `status` open | accepted | rejected | applied.
+- `user_cards.bonus_deadline_assumed` (0/1): the server filled `bonus_deadline` with a guess (docs/18).
+- DDL lives in `EXTRAS_SCHEMA` in `src/lib/db.ts`; it is part of the CREATE schema and also re-run by `migrate()` (all `IF NOT EXISTS`).
+
 ### corrections
 `price_id, item_id, store_id, old_price, new_price, comment, status(pending/…)`.
 Written by `POST /api/prices` when a fresh scrape blocks a direct overwrite.

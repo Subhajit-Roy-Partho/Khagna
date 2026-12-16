@@ -14,6 +14,7 @@ import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
 import InsightsPanel from "@/components/wallet/InsightsPanel";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
+import WalletExtras, { useMyExtras } from "@/components/extras/WalletExtras";
 import { api, currentPicks, daysToNextDay, feeText, ordinal, rewardLines, slotsFor, todayISO, usd } from "@/components/wallet/wallet-utils";
 
 const IMPORT_DISMISS_KEY = "khagna:importDismissed";
@@ -90,6 +91,8 @@ function WalletView() {
     try { return localStorage.getItem(IMPORT_DISMISS_KEY) === "1"; } catch { return false; }
   });
   const { notice, show, clear } = useNotice();
+  // started here (not in the section) so it runs in parallel with /api/wallet
+  const myExtras = useMyExtras();
 
   const apply = useCallback((r: Awaited<ReturnType<typeof fetchWallet>>) => {
     if (r.ok) {
@@ -243,6 +246,10 @@ function WalletView() {
             </ul>
           )}
         </section>
+      )}
+
+      {cards && cards.length > 0 && (
+        <WalletExtras extras={myExtras.extras} setExtras={myExtras.setExtras} error={myExtras.error} onRetry={() => void myExtras.reload()} cards={cards} />
       )}
 
       {cards && cards.length > 0 && <InsightsPanel />}

@@ -45,12 +45,14 @@ export async function seedUsaCards(): Promise<SeedResult> {
       id = Number(r.lastInsertRowid);
       cardsAdded++;
     }
-    // Sign-up bonus: factual and refreshed on every seed (blank when the card has none).
+    // Sign-up bonus: factual and refreshed on every seed. signup_expires is special: an admin may set it in the
+    // panel (suggestions / PATCH /api/cards), so a catalog entry WITHOUT an end date never blanks the stored one.
     const sg = c.signup;
     await db.execute({
-      sql: "UPDATE cards SET signup_text=?, signup_amount=?, signup_type=?, signup_spend=?, signup_days=?, signup_expires=?, signup_conditions=?, signup_source=?, signup_checked=? WHERE id=?",
-      args: [sg?.text ?? "", sg?.amount ?? null, sg?.type ?? "", sg?.spend ?? null, sg?.days ?? null, sg?.expires ?? "", sg?.conditions ?? "", sg?.source ?? "", sg?.checked ?? "", id],
+      sql: "UPDATE cards SET signup_text=?, signup_amount=?, signup_type=?, signup_spend=?, signup_days=?, signup_conditions=?, signup_source=?, signup_checked=? WHERE id=?",
+      args: [sg?.text ?? "", sg?.amount ?? null, sg?.type ?? "", sg?.spend ?? null, sg?.days ?? null, sg?.conditions ?? "", sg?.source ?? "", sg?.checked ?? "", id],
     });
+    if (sg?.expires) await db.execute({ sql: "UPDATE cards SET signup_expires=? WHERE id=?", args: [sg.expires, id] });
     for (const b of c.benefits) {
       const bex = (
         await db.execute({

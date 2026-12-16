@@ -3,9 +3,10 @@
 // for catalog cards that advertise one. Fields map to bonus_* on PATCH /api/wallet/[id].
 import { useState } from "react";
 import { Gift, Pencil, Plus } from "lucide-react";
-import { addDays, hasActiveSignup } from "@/lib/signup-bonus";
+import { hasActiveSignup } from "@/lib/signup-bonus";
 import type { WalletCard } from "@/lib/wallet-types";
 import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
+import BonusEndsField, { assumedBonusDeadline, useBonusDeadline } from "@/components/wallet/BonusEndsField";
 import { Field, numOrNull } from "@/components/wallet/CardDetailsForm";
 import Sheet from "@/components/wallet/Sheet";
 import CatalogBonusText, { catalogReward } from "@/components/wallet/SignupOffer";
@@ -69,7 +70,13 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
               <div><dt className="eyebrow">Per month</dt><dd className="tnum font-medium text-ink">{usd(Math.ceil(b.perMonthNeeded))}</dd></div>
             )}
             {b.deadline && (
-              <div><dt className="eyebrow">Deadline</dt><dd className="tnum font-medium text-ink">{fmtDate(b.deadline)}</dd></div>
+              <div>
+                <dt className="eyebrow">Deadline</dt>
+                <dd className="tnum flex flex-wrap items-center gap-1.5 font-medium text-ink">
+                  {fmtDate(b.deadline)}
+                  {b.deadlineAssumed && <span className="badge badge-amber" data-testid="assumed-badge">Assumed</span>}
+                </dd>
+              </div>
             )}
             <div className="col-span-2">
               <dt className="eyebrow">Spent so far</dt>
@@ -111,13 +118,15 @@ function TrackSheet({ card, offer, onClose, reload, notify }: { card: WalletCard
   const [opened, setOpened] = useState(card.opened_on || todayISO());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const win = Number(offer.signup_days ?? 0);
+  // the catalog window gives a real date; without one we assume
+  const dl = useBonusDeadline("", false, assumedBonusDeadline(opened, win), win > 0);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!opened || busy) return;
     setBusy(true);
     setError("");
     const spend = Number(offer.signup_spend ?? 0);
-    const days = Number(offer.signup_days ?? 0);
     const r = await api(`/api/wallet/${card.id}`, {
       method: "PATCH",
       body: {
@@ -125,7 +134,8 @@ function TrackSheet({ card, offer, onClose, reload, notify }: { card: WalletCard
         bonus_text: offer.signup_text ?? "",
         bonus_reward: catalogReward(offer),
         bonus_target_spend: spend > 0 ? spend : null,
-        bonus_deadline: days > 0 ? addDays(opened, days) : "",
+        // an untouched, assumed date is left to the server: it keeps (or computes) the same date and flags it as assumed
+        ...(dl.assumed ? {} : { bonus_deadline: dl.value }),
         bonus_spent: null,
         bonus_done: 0,
       },
@@ -137,7 +147,6 @@ function TrackSheet({ card, offer, onClose, reload, notify }: { card: WalletCard
       onClose();
     } else setError(r.error);
   }
-  const days = Number(offer.signup_days ?? 0);
   return (
     <Sheet
       open
@@ -155,10 +164,10 @@ function TrackSheet({ card, offer, onClose, reload, notify }: { card: WalletCard
     >
       <form id="track-bonus-form" onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <CatalogBonusText c={offer} />
-        <Field label="Card opened on" hint={days > 0 ? `The ${days}-day window starts on this date.` : undefined}>
+        <Field label="Card opened on" hint={win > 0 ? `The ${win}-day window starts on this date.` : undefined}>
           <input type="date" className="input" value={opened} onChange={(e) => setOpened(e.target.value)} required />
         </Field>
-        {days > 0 && opened && <p className="text-[13px] text-ink-soft">Deadline: <span className="font-semibold text-ink">{fmtDate(addDays(opened, days))}</span></p>}
+        <BonusEndsField value={dl.value} assumed={dl.assumed} onChange={dl.set} openedOn={opened} idPrefix="track-ends" />
         {error && <p role="alert" className="notice notice-error">{error}</p>}
       </form>
     </Sheet>
@@ -170,7 +179,7 @@ function BonusEditSheet({ card, onClose, reload, notify }: { card: WalletCard; o
   const [text, setText] = useState(b?.text ?? "");
   const [reward, setReward] = useState(b?.reward ?? "");
   const [target, setTarget] = useState(b && b.target > 0 ? String(b.target) : "");
-  const [deadline, setDeadline] = useState(b?.deadline ?? "");
+  const dl = useBonusDeadline(b?.deadline ?? "", b?.deadlineAssumed ?? false, assumedBonusDeadline(card.opened_on, Number(card.card?.signup_days ?? 0)));
   const [spent, setSpent] = useState(b && !b.spentAuto ? String(b.spent) : "");
   const [done, setDone] = useState(b?.status === "done");
   const [busy, setBusy] = useState(false);
@@ -194,7 +203,8 @@ function BonusEditSheet({ card, onClose, reload, notify }: { card: WalletCard; o
         bonus_text: text.trim(),
         bonus_reward: reward.trim(),
         bonus_target_spend: t,
-        bonus_deadline: deadline,
+        // an untouched, assumed date is left to the server: it keeps (or computes) the same date and flags it as assumed
+        ...(dl.assumed ? {} : { bonus_deadline: dl.value }),
         bonus_spent: s,
         bonus_done: done ? 1 : 0,
       },
@@ -233,9 +243,7 @@ function BonusEditSheet({ card, onClose, reload, notify }: { card: WalletCard; o
             <input className="input tnum" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="4000" autoComplete="off" />
           </Field>
         </div>
-        <Field label="Deadline">
-          <input type="date" className="input" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-        </Field>
+        <BonusEndsField value={dl.value} assumed={dl.assumed} onChange={dl.set} openedOn={card.opened_on} idPrefix="edit-ends" />
         <div>
           <Field
             label="Spent so far ($)"

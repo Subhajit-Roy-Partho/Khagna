@@ -23,6 +23,17 @@ percent, days left, dollars per day / per month still needed, status (active | d
 set `opened_on` and the catalog has a bonus with a target and window, the target and deadline come from the catalog.
 API: the normal card fields on `POST /api/wallet` and `PATCH /api/wallet/[id]`; `GET` returns `bonus` on each card.
 
+## Expiry: we assume bonuses end (docs/19)
+
+- `DEFAULT_ASSUMED_DAYS = 90` (`src/lib/signup-bonus.ts`).
+- Catalog: `effectiveSignupExpiry(card)` -> `{date, assumed}`: `signup_expires` when set, else `signup_checked` (or today) + 90 days with
+  `assumed = true`; no bonus text = no date. `hasActiveSignup` uses it, so a bonus last checked more than 90 days ago with no published
+  end date stops being highlighted ("Offer may have ended, check with the issuer"). Admins can set the real date (`PATCH /api/cards
+  {id, signup_expires}` or an accepted suggestion). The seeder never blanks a stored `signup_expires` when the catalog entry has none.
+- Wallet: `bonus_deadline` is never blank while a bonus is tracked; the server fills `opened_on + signup_days` (or today + 90 days) and
+  sets `bonus_deadline_assumed = 1`. `bonusProgress` returns `deadlineAssumed`; rows saved before this change without a date get an
+  assumed date (added date + 90 days) at read time. The UI asks the holder to pick the real date ("We assume bonuses expire").
+
 ## UI
 
 Finder: cards with an active catalog bonus are highlighted (badge, border, offer line, filter). Wallet: progress bar and

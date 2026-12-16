@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import { audit, requireAdmin } from "@/lib/require-user";
+import { isRealDate } from "@/lib/reporter";
 
 // GET /api/cards?category=&place=&q=
 export async function GET(req: NextRequest) {
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
 }
 
 // PATCH /api/cards {id, name?, bank?, image_url?, annual_fee?, rating?, apply_url?,
-//   customer_care?, fraud_number?, bank_website?} — edit card details (admin only).
+//   customer_care?, fraud_number?, bank_website?, signup_expires?} — edit card details (admin only).
 export async function PATCH(req: NextRequest) {
   try {
     const auth = await requireAdmin();
@@ -118,6 +119,14 @@ export async function PATCH(req: NextRequest) {
     str("customer_care"); str("fraud_number"); str("bank_website");
     if (b.annual_fee !== undefined) { fields.push("annual_fee=?"); args.push(Number(b.annual_fee) || 0); }
     if (b.rating !== undefined) { fields.push("rating=?"); args.push(Math.min(5, Math.max(0, Number(b.rating) || 0))); }
+    // Sign-up bonus end date: YYYY-MM-DD, or "" to go back to the assumed date (see effectiveSignupExpiry).
+    if (b.signup_expires !== undefined) {
+      const v = typeof b.signup_expires === "string" ? b.signup_expires.trim() : null;
+      const ok = v !== null && (v === "" || isRealDate(v));
+      if (!ok) return NextResponse.json({ ok: false, error: "signup_expires must be a valid YYYY-MM-DD date or an empty string." }, { status: 400 });
+      fields.push("signup_expires=?");
+      args.push(v);
+    }
     if (fields.length === 0) {
       return NextResponse.json({ ok: false, error: "nothing to update" }, { status: 400 });
     }

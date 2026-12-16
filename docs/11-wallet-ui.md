@@ -24,6 +24,7 @@ this page describes the screens, the components and how holder types, fee overri
 - `ChoiceEditor.tsx`: pick list for one slot with the max-picks limit enforced, a valid-until date (defaults to the end of the current quarter for quarterly slots) and an activation reminder.
 - `BenefitForm.tsx`: one custom benefit (category, place, rate, type, description, cap, valid-until) and `BenefitSheet`.
 - `OfferForm.tsx`: add / edit an offer and `OfferSheet`.
+- `BonusEndsField.tsx`: the "Bonus ends on" date input with the assumed date prefilled, the helper text, quick picks (+30 d, +60 d, +90 d, 3 months after opening) and the amber "Assumed" badge, plus `useBonusDeadline` and `assumedBonusDeadline`. Used by `AddCardSheet` and by the track / edit sheets in `bonus-section.tsx`.
 - `Notice.tsx`: `useNotice()` success / error banner. `SignInPrompt.tsx`, `wallet-utils.ts` (fetch wrapper, dates, money, reward lines).
 
 ## How it works for users
@@ -47,3 +48,17 @@ this page describes the screens, the components and how holder types, fee overri
 - **Offers tab**: merchant, "Needs activation" and "Activated" badges, prominent expiry (red expired, amber within 7 days), "Mark activated", a share-with-community checkbox (catalog cards only) and `CommunityOffers` with "Add to my offers" prefilling the sheet.
 - **Import**: `ImportSheet` opens from the Import button on `/wallet` and the list reloads when it finishes.
 - **Layout rule**: grids that hold truncated text use `grid-cols-[minmax(0,1fr)]` so one long name cannot widen the page on a phone. Touch targets are 44px under `pointer: coarse` (including the Leaflet zoom buttons).
+
+## Extra benefits, suggestions and the bonus end date (docs/19)
+
+Components live in `src/components/extras/` (`types.ts` re-exports the shared contract from `src/lib/extras-types.ts`).
+
+- **`ExtraCard`**: one extra. Kind icon and label, store, a `+x%` / `+xx` pill, expiry line ("Expires Jan 31, 2027 (45 days left)", amber "Expiring soon" within 14 days, red "Expired"), an "Activation required" box with the steps, an Open link (https only, `rel="noopener noreferrer"`), badges Verified / Unverified / "N users flagged this". Callers pass action buttons as children; `compact` is the read-only variant used by the finder.
+- **`ExtrasSection`** (card page, `id="extras"`): list soonest-expiry first, a "Show expired" chip, "Add an extra benefit". One GET per card, after the first paint.
+- **`AddExtraSheet`**: expiry date is required and prefilled with today + `DEFAULT_ASSUMED_DAYS`; community users cannot pick a past date. Kind, store, rate and reward type, activation toggle with steps, https link. Scope toggle "This card / All {bank} cards". Admin mode (`admin`, `initial`, `scopeCards`) adds the card / bank picker, allows past dates and PATCHes `/api/admin/extras/[id]` when editing.
+- **`SuggestSheet` + `SuggestButton`**: kind radios (Wrong info, Expired, Please remove, Change, Other), message, optional new expiry for Change / Expired on extras, sign-up bonuses and offers. Signed-out visitors see `SignInPrompt`. After sending: "Thanks - N people flagged this". Placed on every extra, the sign-up bonus block (`signup`, target = card id), each benefit row (`benefit`) and each community offer (`offer`, inside `CommunityOffers`).
+- **`WalletExtras`** (wallet page): `useMyExtras()` starts `GET /api/extras?mine=1` in the wallet page next to `/api/wallet` (no waterfall). Cards of extras for the wallet cards, Activate switch with the activation date (`PUT /api/extras/[id]/state`, optimistic with rollback), Hide / Unhide, expired and hidden items collapsed under chips.
+- **Card page `/cards/[id]`**: Extra benefits section, community offers (read-only, with Suggest), and the sign-up block now states "Ends {date}" or "Assumed to end ~{date} (not confirmed by the issuer)" from `effectiveSignupExpiry`, and "Offer may have ended - check with the issuer" once that date has passed.
+- **Finder `/cards`**: after the cards render, one `GET /api/extras` (silent on failure). Rows whose card, or whose bank, has an active extra get an "Extras" pill (link to `/cards/[id]#extras`); the expanded row and the top pick list up to three read-only extras.
+- **Sign-up bonus end date**: the wallet bonus always has a deadline. The field is prefilled with the assumed date and marked "Assumed" until the user picks one. While the date is still assumed the client does not send `bonus_deadline`, so the server keeps / computes the same date and keeps the assumed flag (sending a date counts as "typed", which clears it).
+- **Admin**: `suggestions-tab.tsx` (queue grouped by target and kind, status and target filters, report count, all messages, proposed values, Apply / Accept / Reject with an admin note) and `extras-tab.tsx` (search, status and include-expired filters, add, edit, verify, remove, restore).

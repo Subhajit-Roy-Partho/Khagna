@@ -22,6 +22,8 @@ Rules enforced in the SQL itself (race-safe): the last remaining admin can be ne
 | Users | search, make/remove admin (confirm), delete (type the email to confirm; also removes their wallet data) |
 | Catalog | cards with missing-field badges, Edit (opens `/cards/<id>`), Delete (force option if wallets use the card), Seed USA catalog |
 | Crawl | recent `crawl_runs`, Run crawl now |
+| Suggestions | open queue of user reports grouped by (target, kind): accept / reject / apply, admin note |
+| Extras | extra benefits incl. expired and removed: add, edit, verify, soft remove |
 | Audit log | latest 100 admin actions |
 
 The active tab is kept in the URL hash (`/admin#users`).
@@ -41,13 +43,19 @@ All return `{ ok, ... }`; errors are `401` (signed out), `403` `Admin access req
 | `PATCH /api/admin/cards/benefits` `{id, ...fields}` | edit one catalog benefit |
 | `DELETE /api/admin/cards/benefits` `{id}` | delete one catalog benefit |
 | `GET /api/admin/audit?limit=` | audit log, newest first, max 200 |
+| `GET /api/admin/extras?status=active\|removed\|all&q=&include_expired=1&page=&pageSize=` | extras (default: active and not expired); `{extras, total, page, pageSize}` |
+| `PATCH /api/admin/extras/[id]` | any extra field plus `status` (active\|removed) and `verified`; may retarget (`card_id` or `bank`); past expiry allowed |
+| `DELETE /api/admin/extras/[id]` | soft remove (`status='removed'`) |
+| `GET /api/admin/suggestions?status=open\|accepted\|rejected\|applied\|all&target_type=&q=&page=&pageSize=` | suggestion groups with `reports`, `target_summary`, `target_exists`, `messages[]`, `proposed`; no reporter identities |
+| `PATCH /api/admin/suggestions/[id]` `{status: open\|accepted\|rejected, admin_note?, apply?}` | decide a suggestion; every open suggestion with the same (target, kind) is resolved together. `apply:true` (with `accepted`) acts: extra + expired/remove -> extra removed; extra + change with `proposed.expires_on` -> new expiry; signup + expired/remove -> clears the card's `signup_*`; signup + change with `proposed.expires_on` -> sets `cards.signup_expires`; offer + expired/remove -> community offer `hidden`. Anything else stays `accepted` (edit by hand). Result `{suggestion, applied, resolved}` (`applied` = action label or null) |
+| `PATCH /api/cards` `{id, signup_expires}` | set / clear the catalog sign-up end date (also name, bank, fee, contact fields) |
 
 Shared-catalog writes elsewhere are admin-only too: `POST`/`PATCH /api/cards` (GET stays public), `POST /api/seed-usa-cards`, `POST /api/crawl`, `POST /api/scrape` (and therefore `GET /api/scrape`, which calls the POST logic). The weekly Vercel cron uses `GET /api/crawl?run=1...` and is unchanged.
 
 ## Security notes
 
 - Every handler starts with `requireAdmin()`; SQL is parameterised; input is length- and range-bounded.
-- Every mutation writes an `audit_log` row (`actor_email`, `action`, `target`, `detail`): `user.role`, `user.delete`, `card.create|update|delete`, `benefit.add|update|delete`, `catalog.seed`, `crawl.run`, `scrape.run`.
+- Every mutation writes an `audit_log` row (`actor_email`, `action`, `target`, `detail`): `user.role`, `user.delete`, `card.create|update|delete`, `benefit.add|update|delete`, `extra.create|update|remove`, `suggestion.resolve|apply`, `catalog.seed`, `crawl.run`, `scrape.run`.
 - Delete actions are behind a confirm dialog in the UI; user deletion needs the email typed.
 - `GET /api/crawl?run=1` (the cron path) has no authentication in the code today: anyone who knows the URL can start a crawl. Protect it with `CRON_SECRET` (Vercel sends `Authorization: Bearer $CRON_SECRET`) if that matters.
 - Wallet data is private per user; the panel only shows counts, never card numbers (the app stores last four digits only).

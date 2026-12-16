@@ -6,6 +6,7 @@ import type { BenefitRow, CardRow } from "@/lib/card-match";
 import { getCardOptions } from "@/lib/card-options";
 import { addDays, hasActiveSignup } from "@/lib/signup-bonus";
 import Sheet from "./Sheet";
+import BonusEndsField, { assumedBonusDeadline, useBonusDeadline } from "./BonusEndsField";
 import ChoiceEditor from "./ChoiceEditor";
 import BenefitForm, { benefitPayload, emptyBenefit, validateBenefit, type BenefitDraft } from "./BenefitForm";
 import CardDetailsForm, { EMPTY_CARD_FORM, Field, formToPayload, numOrNull, validateCardForm, type CardForm } from "./CardDetailsForm";
@@ -40,11 +41,14 @@ export default function AddCardSheet({
   const [form, setForm] = useState<CardForm>(EMPTY_CARD_FORM);
   const [custom, setCustom] = useState({ name: "", bank: "", fee: "0" });
   const [customBens, setCustomBens] = useState<BenefitDraft[]>([]);
-  const [bonus, setBonus] = useState({ text: "", reward: "", target: "", deadline: "" });
+  const [bonus, setBonus] = useState({ text: "", reward: "", target: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{ id: number; bank: string; name: string; url: string } | null>(null);
   const [savedPicks, setSavedPicks] = useState(false);
+  const catalogDays = picked?.kind === "catalog" ? Number(picked.card.signup_days ?? 0) : 0;
+  // never blank: assumed from the opening date + offer window, else today + 90 days, until the user picks one
+  const deadline = useBonusDeadline("", false, assumedBonusDeadline(form.opened_on, catalogDays), catalogDays > 0 && !!form.opened_on);
 
   useEffect(() => {
     if (catalogCache) return;
@@ -104,7 +108,10 @@ export default function AddCardSheet({
     if (bonus.text.trim()) base.bonus_text = bonus.text.trim();
     if (bonus.reward.trim()) base.bonus_reward = bonus.reward.trim();
     if (bonusTarget !== null) base.bonus_target_spend = bonusTarget;
-    if (bonus.deadline) base.bonus_deadline = bonus.deadline;
+    if (bonus.text.trim() || bonus.reward.trim() || bonusTarget !== null) {
+      // an untouched assumed date is left to the server, which computes the same date and flags it as assumed
+      if (!deadline.assumed) base.bonus_deadline = deadline.value;
+    }
     const body: Record<string, unknown> =
       picked.kind === "catalog"
         ? { ...base, card_id: picked.card.id }
@@ -304,11 +311,11 @@ export default function AddCardSheet({
                   onClick={() => {
                     const c = picked.card;
                     const days = Number(c.signup_days ?? 0);
+                    if (days > 0 && form.opened_on) deadline.set(addDays(form.opened_on, days));
                     setBonus({
                       text: c.signup_text ?? "",
                       reward: c.signup_amount ? `${Number(c.signup_amount).toLocaleString("en-US")} ${c.signup_type ?? ""}`.trim() : "",
                       target: Number(c.signup_spend ?? 0) > 0 ? String(c.signup_spend) : "",
-                      deadline: days > 0 && form.opened_on ? addDays(form.opened_on, days) : "",
                     });
                   }}
                 >
@@ -326,9 +333,7 @@ export default function AddCardSheet({
                   <input className="input tnum" inputMode="decimal" value={bonus.target} onChange={(e) => setBonus({ ...bonus, target: e.target.value })} placeholder="4000" autoComplete="off" />
                 </Field>
               </div>
-              <Field label="Deadline">
-                <input type="date" className="input" value={bonus.deadline} onChange={(e) => setBonus({ ...bonus, deadline: e.target.value })} />
-              </Field>
+              <BonusEndsField value={deadline.value} assumed={deadline.assumed} onChange={deadline.set} openedOn={form.opened_on} idPrefix="add-ends" />
             </div>
           </details>
           {error && <p role="alert" className="notice notice-error">{error}</p>}

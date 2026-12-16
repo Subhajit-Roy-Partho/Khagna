@@ -32,6 +32,13 @@ export async function requireAdmin(): Promise<{ user: AdminUser } | { error: Res
   return { user: { ...auth.user, role: "admin" } };
 }
 
+/** Role check by e-mail against the database (used where an endpoint serves both users and admins). */
+export async function isAdminEmail(email: string): Promise<boolean> {
+  await initDb();
+  const row = (await getDb().execute({ sql: "SELECT role FROM users WHERE email=? LIMIT 1", args: [email.toLowerCase()] })).rows[0] as unknown as { role?: string } | undefined;
+  return row?.role === "admin";
+}
+
 export async function audit(actor: string, action: string, target = "", detail = ""): Promise<void> {
   try {
     await getDb().execute({

@@ -9,6 +9,7 @@ import type { InStatement } from "@libsql/client";
 import { getDb, initDb } from "./db";
 import { choiceToBenefits, getCardOptions, type ChoiceSlot } from "./card-options";
 import { listWalletCards } from "./wallet-server";
+import { withBonusDeadlineDefault } from "./signup-bonus";
 import type { UserCard } from "./wallet-types";
 import {
   ValidationError, dateStr, nullableNum, noCardNumber, parseBenefit, parseOffer, parseUserCardFields, requiredStr, str,
@@ -257,7 +258,7 @@ const KIND_ALIAS: Record<string, { kind: string; unit?: string }> = {
 };
 
 // ------------------------------------------------------------------ catalog matching
-export type CatalogCard = { id: number; name: string; bank: string };
+export type CatalogCard = { id: number; name: string; bank: string; signup_days?: number | null };
 export type Candidate = { id: number; bank: string; name: string };
 
 const BANK_GROUPS: string[][] = [
@@ -549,7 +550,7 @@ type WalletSnapshot = {
 async function loadSnapshot(email: string): Promise<{ catalog: CatalogCard[]; wallet: WalletSnapshot }> {
   await initDb();
   const db = getDb();
-  const catalog = (await db.execute("SELECT id, name, bank FROM cards")).rows.map((r) => ({ id: Number(r.id), name: String(r.name ?? ""), bank: String(r.bank ?? "") }));
+  const catalog = (await db.execute("SELECT id, name, bank, signup_days FROM cards")).rows.map((r) => ({ id: Number(r.id), name: String(r.name ?? ""), bank: String(r.bank ?? ""), signup_days: r.signup_days === null || r.signup_days === undefined ? null : Number(r.signup_days) }));
   const cards: UserCard[] = await listWalletCards(email);
   const offers = new Map<number, Array<Record<string, unknown>>>();
   const benefits = new Map<number, Array<Record<string, unknown>>>();
@@ -755,6 +756,7 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
       return finish();
     }
 
+    const signupDays = ref.kind === "catalog" ? (ref.card.signup_days ?? null) : null;
     // which wallet card is this?
     const ex = pickExisting(ref, last4v, holder, wallet.cards, m, path, claimed);
     if (ex === "ambiguous") return finish();
@@ -771,7 +773,9 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
       }
       created++;
       plan.action = "create";
-      plan.fields = fullFields;
+      // a bonus never has a blank deadline: assume one (flagged) when the file gives none
+      plan.fields = withBonusDeadlineDefault(null, fullFields, signupDays);
+      if (plan.signup_bonus) plan.signup_bonus.deadline = String(plan.fields.bonus_deadline ?? "");
     } else {
       claimed.add(ex);
       plan.existing_id = ex;
@@ -784,9 +788,14 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
         if (!hasBonus) for (const c of BONUS_COLUMNS) delete next[c];
       }
       const curRec = cur as unknown as Record<string, unknown>;
+      Object.assign(next, withBonusDeadlineDefault(curRec as Record<string, unknown>, next, signupDays));
+      if (plan.signup_bonus && has(next, "bonus_deadline")) plan.signup_bonus.deadline = String(next.bonus_deadline ?? "");
       for (const k of Object.keys(next)) {
-        if (!same(curRec[k], next[k])) plan.changed.push(k);
-        else delete next[k];
+        if (!same(curRec[k], next[k])) {
+          // the assumed flag is internal: report it as a change of the deadline
+          const label = k === "bonus_deadline_assumed" ? "bonus_deadline" : k;
+          if (!plan.changed.includes(label)) plan.changed.push(label);
+        } else delete next[k];
       }
       if (plan.kind === "custom" && plan.custom && ref.kind === "custom" && ref.fee !== null && onConflict !== "skip" && cur.custom_fee !== ref.fee) {
         next.custom_fee = ref.fee;
@@ -1024,7 +1033,7 @@ export type ApplyResult = {
   community: { submitted: number; failed: number };
 };
 
-const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS];
+const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed"];
 const OFFER_COLS = ["title", "kind", "amount", "cadence", "expires_on", "used", "used_on", "notes", "merchant", "activation_required", "activated", "activated_on", "share"];
 const OFFER_INSERT_COLS = [...OFFER_COLS, "source"];
 const OFFER_DEFAULTS: Record<string, string | number> = { source: "import", kind: "credit", amount: 0, cadence: "once", expires_on: "", used: 0, used_on: "", notes: "", merchant: "", activation_required: 0, activated: 0, activated_on: "", share: 1 };
@@ -1262,7 +1271,7 @@ export async function buildWalletExportDoc(email: string): Promise<Record<string
       balance: c.balance, balance_as_of: c.balance_as_of, status: c.status, notes: c.notes,
     }));
     const bonus = pruneEmpty({
-      text: c.bonus_text, reward: c.bonus_reward, target_spend: c.bonus_target_spend, deadline: c.bonus_deadline, spent: c.bonus_spent,
+      text: c.bonus_text, reward: c.bonus_reward, target_spend: c.bonus_target_spend, deadline: c.bonus_deadline_assumed ? "" : c.bonus_deadline, spent: c.bonus_spent,
       done: Number(c.bonus_done) === 1 ? true : null,
     });
     if (Object.keys(bonus).length) entry.signup_bonus = bonus;

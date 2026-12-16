@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, BadgeCheck, Users } from "lucide-react";
 import type { CommunityOffer } from "@/lib/community-offers";
+import SuggestButton from "@/components/extras/SuggestButton";
 import { api, daysUntil, fmtDate, usd } from "./wallet-utils";
 
 export type { CommunityOffer };
@@ -134,27 +135,26 @@ export default function CommunityOffers({
                     Members report different terms for this merchant, check with your issuer.
                   </p>
                 )}
-                {(onAddToMine || o.reported_by_me) && (
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    {onAddToMine && (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onAddToMine(o)}>
-                        Add to my offers
-                      </button>
-                    )}
-                    {o.reported_by_me && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        disabled={busyId === o.id}
-                        onClick={() => void withdraw(o)}
-                        title="Removes only your own report of this offer"
-                        aria-label={`Report as expired or wrong: ${o.title}. This removes your report.`}
-                      >
-                        {busyId === o.id ? "Removing…" : "Report as expired/wrong"}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                  {onAddToMine && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onAddToMine(o)}>
+                      Add to my offers
+                    </button>
+                  )}
+                  {o.reported_by_me && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={busyId === o.id}
+                      onClick={() => void withdraw(o)}
+                      title="Removes only your own report of this offer"
+                      aria-label={`Report as expired or wrong: ${o.title}. This removes your report.`}
+                    >
+                      {busyId === o.id ? "Removing…" : "Report as expired/wrong"}
+                    </button>
+                  )}
+                  <SuggestButton targetType="offer" targetId={o.id} label={o.title} />
+                </div>
               </li>
             );
           })}

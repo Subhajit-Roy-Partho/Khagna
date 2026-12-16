@@ -1,7 +1,7 @@
 // Server-side wallet queries. EVERY function takes the signed-in user's
 // lower-cased email and scopes by it, so one user can never read or write
 // another user's cards. API routes must call requireUser() and pass user.email.
-import { bonusProgress } from "./signup-bonus";
+import { bonusProgress, withBonusDeadlineDefault } from "./signup-bonus";
 import { getDb, initDb } from "./db";
 import type { BenefitRow, CardRow } from "./card-match";
 import type { UserCard, UserBenefit, WalletCard, WalletSummary } from "./wallet-types";
@@ -37,6 +37,7 @@ function toUserCard(r: Row): UserCard {
     bonus_reward: String(r.bonus_reward ?? ""),
     bonus_target_spend: n(r.bonus_target_spend),
     bonus_deadline: String(r.bonus_deadline ?? ""),
+    bonus_deadline_assumed: Number(r.bonus_deadline_assumed ?? 0) === 1,
     bonus_spent: n(r.bonus_spent),
     bonus_done: Number(r.bonus_done ?? 0) ? 1 : 0,
     created_at: String(r.created_at ?? ""),
@@ -123,4 +124,32 @@ export async function openOfferValue(email: string): Promise<number> {
     })
   ).rows[0] as unknown as { v: number } | undefined;
   return Number(r?.v ?? 0);
+}
+
+/**
+ * Apply the "a bonus always has a deadline" rule to the user_cards columns about to be written.
+ * `userCardId` = the row being edited (null on create); `catalogCardId` = catalog card for a create.
+ * Returns the same fields plus bonus_deadline / bonus_deadline_assumed when they must change.
+ */
+export async function withBonusDefaults<T extends Record<string, unknown>>(
+  email: string,
+  userCardId: number | null,
+  catalogCardId: number | null,
+  fields: T
+): Promise<T & { bonus_deadline?: string; bonus_deadline_assumed?: number }> {
+  await initDb();
+  const db = getDb();
+  let base: Row | null = null;
+  let cardId = catalogCardId;
+  if (userCardId !== null) {
+    base = ((await db.execute({ sql: "SELECT * FROM user_cards WHERE id=? AND user_email=? LIMIT 1", args: [userCardId, email] })).rows[0] as unknown as Row) ?? null;
+    if (!base) return fields;
+    cardId = base.card_id === null || base.card_id === undefined ? null : Number(base.card_id);
+  }
+  let days: number | null = null;
+  if (cardId !== null) {
+    const c = (await db.execute({ sql: "SELECT signup_days FROM cards WHERE id=? LIMIT 1", args: [cardId] })).rows[0] as unknown as { signup_days: number | null } | undefined;
+    days = c?.signup_days === null || c?.signup_days === undefined ? null : Number(c.signup_days);
+  }
+  return withBonusDeadlineDefault(base, fields, days);
 }

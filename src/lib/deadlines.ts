@@ -1,0 +1,140 @@
+// "Coming up": every dated thing in a wallet in one sorted list (sign-up bonus deadlines,
+// offer / extra-benefit expiries, annual fees, payment due dates). Pure functions, no I/O.
+import type { WalletCard, UserOffer } from "./wallet-types";
+
+export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due";
+export type Urgency = "overdue" | "urgent" | "soon" | "later";
+
+export type Deadline = {
+  /** stable id, safe as a React key and as an .ics UID part */
+  id: string;
+  kind: DeadlineKind;
+  date: string; // YYYY-MM-DD
+  daysLeft: number; // negative = already past
+  urgency: Urgency;
+  title: string;
+  detail: string;
+  cardName: string;
+  /** user_cards.id (the wallet entry), null for an extra that applies to many cards */
+  userCardId: number | null;
+  /** true when the day is a guess (annual fee month only, "assumed" bonus deadline) */
+  approx: boolean;
+};
+
+/** Minimal shape of an extra benefit (docs/19); a superset is fine. */
+export type ExtraLike = { id: number; title: string; expires_on: string; card_id: number | null; bank: string; merchant?: string };
+
+const DAY = 86_400_000;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const parse = (s: string) => new Date(`${s}T00:00:00Z`);
+const valid = (s: string | null | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parse(s).getTime());
+export const diffDays = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / DAY);
+
+export function urgencyOf(daysLeft: number): Urgency {
+  if (daysLeft < 0) return "overdue";
+  if (daysLeft <= 7) return "urgent";
+  if (daysLeft <= 30) return "soon";
+  return "later";
+}
+
+/** Next occurrence (today counts) of a day-of-month; short months clamp to their last day. */
+export function nextDayOfMonth(day: number, today: string): string {
+  const t = parse(today);
+  const y = t.getUTCFullYear(), m = t.getUTCMonth();
+  const clamp = (yy: number, mm: number) => Math.min(day, new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate());
+  const cand = new Date(Date.UTC(y, m, clamp(y, m)));
+  if (iso(cand) >= today) return iso(cand);
+  return iso(new Date(Date.UTC(y, m + 1, clamp(y, m + 1))));
+}
+
+/** 1st of the next month-of-year `month` (1-12) on or after today. */
+function nextMonthStart(month: number, today: string): string {
+  const t = parse(today);
+  const y = t.getUTCFullYear();
+  const cand = new Date(Date.UTC(y, month - 1, 1));
+  return iso(cand) >= today ? iso(cand) : iso(new Date(Date.UTC(y + 1, month - 1, 1)));
+}
+
+const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+export function buildDeadlines(
+  cards: WalletCard[],
+  opts: { offers?: UserOffer[]; extras?: ExtraLike[]; today: string; horizonDays?: number }
+): Deadline[] {
+  const { today } = opts;
+  const horizon = opts.horizonDays ?? 400;
+  const out: Deadline[] = [];
+  const active = cards.filter((c) => c.status !== "closed");
+  const byUserCard = new Map(cards.map((c) => [c.id, c]));
+
+  const push = (d: Omit<Deadline, "daysLeft" | "urgency">) => {
+    const daysLeft = diffDays(today, d.date);
+    if (daysLeft > horizon) return;
+    out.push({ ...d, daysLeft, urgency: urgencyOf(daysLeft) });
+  };
+
+  for (const c of active) {
+    const b = c.bonus;
+    if (b && b.status !== "done" && valid(b.deadline)) {
+      const need = b.target > 0 && b.remaining > 0 ? `spend ${money(b.remaining)} more` : "finish the requirement";
+      push({
+        id: `bonus-${c.id}`, kind: "bonus", date: b.deadline, title: `Sign-up bonus ends: ${b.reward || b.text || "bonus"}`,
+        detail: b.status === "expired" ? "Deadline passed" : `To earn it, ${need}.`, cardName: c.display_name, userCardId: c.id,
+        approx: !!(c as { bonus_deadline_assumed?: boolean }).bonus_deadline_assumed,
+      });
+    }
+    if (c.effective_fee > 0 && c.status === "active") {
+      const month = c.fee_month ?? (valid(c.opened_on) ? parse(c.opened_on).getUTCMonth() + 1 : null);
+      if (month) {
+        push({
+          id: `fee-${c.id}`, kind: "annual_fee", date: nextMonthStart(month, today), title: `Annual fee ${money(c.effective_fee)}`,
+          detail: "Decide whether to keep, downgrade or cancel before it posts.", cardName: c.display_name, userCardId: c.id,
+          approx: true,
+        });
+      }
+    }
+    if (c.status === "active" && c.due_day) {
+      push({
+        id: `due-${c.id}`, kind: "payment_due", date: nextDayOfMonth(c.due_day, today), title: "Payment due",
+        detail: c.balance ? `Balance ${money(c.balance)} as of ${c.balance_as_of || "last entry"}.` : "Pay the statement balance to avoid interest.",
+        cardName: c.display_name, userCardId: c.id, approx: false,
+      });
+    }
+  }
+
+  for (const o of opts.offers ?? []) {
+    const c = byUserCard.get(o.user_card_id);
+    if (!c || c.status === "closed" || o.used || !valid(o.expires_on)) continue;
+    const act = o.activation_required && !o.activated ? " Needs activation." : "";
+    push({
+      id: `offer-${o.id}`, kind: "offer", date: o.expires_on, title: `${o.title}${o.merchant ? ` (${o.merchant})` : ""} expires`,
+      detail: `${o.amount ? `Worth ${money(o.amount)}. ` : ""}Not used yet.${act}`.trim(), cardName: c.display_name, userCardId: c.id, approx: false,
+    });
+  }
+
+  const banks = new Map<string, string[]>();
+  const catalogIds = new Map<number, WalletCard>();
+  for (const c of active) {
+    if (c.card_id !== null) catalogIds.set(c.card_id, c);
+    const bk = c.bank.toLowerCase();
+    banks.set(bk, [...(banks.get(bk) ?? []), c.display_name]);
+  }
+  for (const e of opts.extras ?? []) {
+    if (!valid(e.expires_on)) continue;
+    const direct = e.card_id !== null ? catalogIds.get(e.card_id) : undefined;
+    const names = direct ? [direct.display_name] : e.card_id === null ? banks.get(e.bank.toLowerCase()) ?? [] : [];
+    if (!names.length) continue;
+    push({
+      id: `extra-${e.id}`, kind: "extra", date: e.expires_on, title: `${e.title} ends`,
+      detail: e.merchant ? `Extra benefit at ${e.merchant}.` : "Extra benefit.", cardName: names.join(", "), userCardId: direct ? direct.id : null, approx: false,
+    });
+  }
+
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+}
+
+export function groupByUrgency(list: Deadline[]): Record<Urgency, Deadline[]> {
+  const g: Record<Urgency, Deadline[]> = { overdue: [], urgent: [], soon: [], later: [] };
+  for (const d of list) g[d.urgency].push(d);
+  return g;
+}

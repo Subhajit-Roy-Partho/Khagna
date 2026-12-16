@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
-import { listWalletCards, openOfferValue, summarizeWallet } from "@/lib/wallet-server";
+import { listWalletCards, openOfferValue, summarizeWallet, withBonusDefaults } from "@/lib/wallet-server";
 import {
   ValidationError, errorResponse, nullableNum, parseBenefit, parseUserCardFields, requiredStr, str,
 } from "@/lib/wallet-validate";
@@ -54,8 +54,10 @@ export async function POST(req: NextRequest) {
       throw new ValidationError("Choose a catalog card or enter a custom card.");
     }
 
-    const cols = ["user_email", "card_id", ...Object.keys(fields)];
-    const vals = [email, cardId, ...Object.values(fields)];
+    // a bonus never has a blank deadline: assume one (flagged) when the user gave none
+    const withBonus = await withBonusDefaults(email, null, cardId, fields);
+    const cols = ["user_email", "card_id", ...Object.keys(withBonus)];
+    const vals = [email, cardId, ...Object.values(withBonus)];
     const ins = await db.execute({
       sql: `INSERT INTO user_cards (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`,
       args: vals,

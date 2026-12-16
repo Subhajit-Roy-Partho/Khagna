@@ -41,6 +41,24 @@ when tables are empty.
 - `GET ?id=12` → `{ card, benefits }` (powers `/cards/[id]`).
 - `POST` (auth) — new card `{name, bank?, …, benefits?[]}` → `{ ok, id }`,
   or add one benefit `{card_id, benefit: {…}}` → `{ ok }`.
+- `PATCH` (admin) also accepts `signup_expires` (`YYYY-MM-DD`, or `""` to fall back to the assumed date, see 18).
+
+## Extra benefits and suggestions (docs/19)
+All JSON `{ok:true,...}` / `{ok:false,error}`; `Cache-Control: private, no-store`. Validation failures are `400`, signed out `401`,
+not admin `403`, unknown target `404`, rate limit `429`. Text is stripped of HTML/control characters; titles <= 120, descriptions and
+activation steps <= 600, messages <= 1000, `url` must be `https://` (<= 300, no credentials, no IP/localhost), dates `YYYY-MM-DD`.
+- `GET /api/extras?card_id=&bank=&mine=1&include_expired=1&merchant=` (public): `{extras}` soonest expiry first (expired last).
+  Each extra has `days_left`, `state` (active | expiring <= 14 days | expired), `flags`, `badge`, `card_name`, `card_bank`,
+  `mine_state` when signed in, and with `mine=1` (session needed, else 401) `for_wallet_cards` (ids of your wallet cards it applies to).
+  `card_id=X` returns that card's extras plus the bank-wide extras of its bank; `bank=X` returns bank-wide ones plus those of its cards.
+- `POST /api/extras` (signed in): `{card_id | bank, title, kind, expires_on, merchant?, description?, reward_rate?, reward_type?,
+  activation_required?, activation_steps?, url?}` -> `{extra}`. Community: unverified, expiry must not be past, 10 per user per 24 h.
+  Admin: verified, source admin, past expiry allowed (back-fill).
+- `PUT /api/extras/[id]/state` `{activated?: boolean, hidden?: boolean}` -> `{state}` (`activated_on` = today when turned on).
+- `POST /api/suggestions` `{target_type, target_id?, kind, message, proposed?}` -> `{suggestion, flags, flagged, created}`;
+  `GET /api/suggestions?target_type=&target_id=` (public) -> `{counts, flagged, mine?}`. 20 new suggestions per user per 24 h.
+  `proposed` (object or JSON text, <= 500 chars) may only hold `expires_on`, `title`, `description`, `reward_rate`, `url`.
+- Admin routes: see 09-admin.md.
 
 ## Auth endpoints
 - NextAuth: `/api/auth/*` (GitHub + Google OAuth, credentials).

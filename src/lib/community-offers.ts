@@ -1,9 +1,13 @@
 // Community offers: card-linked deals that users choose to share. Anonymous by
 // design: only the offer terms and a salted HMAC of the reporter's e-mail are
 // stored (see docs/14-community-offers.md). Everything here is server-only.
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { getDb, initDb } from "./db";
-import { OFFER_KINDS, ValidationError, noCardNumber } from "./wallet-validate";
+import { OFFER_KINDS, ValidationError } from "./wallet-validate";
+import { cleanText, publicText, reporterHash, todayIso } from "./reporter";
+
+// cleanText stays importable from here for existing callers
+export { cleanText, reporterHash };
 
 export type CommunityBadge = "verified" | "conflict" | "reported" | "unverified";
 export const COMMUNITY_STATUSES = ["unverified", "verified", "rejected", "hidden"] as const;
@@ -54,34 +58,7 @@ export const LIMITS = { perHour: 30, perDay: 200, perCard: 500, maxAmount: 100_0
 
 // ---------- helpers ----------
 
-function reporterHash(email: string): string {
-  const secret = process.env.NEXTAUTH_SECRET || "khagna-dev-reporter-fallback";
-  return createHmac("sha256", secret).update(String(email).trim().toLowerCase()).digest("hex");
-}
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-/** Strip control/bidi/zero-width characters and any HTML, collapse whitespace, cap length. */
-export function cleanText(v: unknown, max: number): string {
-  if (typeof v !== "string") return "";
-  return v
-    .normalize("NFKC")
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, " ")
-    .replace(/<[^>]*>?/g, " ")
-    .replace(/[<>]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
-}
-
-/** Text that is shared publicly must not carry personal identifiers (card numbers, e-mails, phone-like runs). */
-function publicText(v: unknown, label: string, max: number): string {
-  const s = cleanText(v, max);
-  noCardNumber(s, label);
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(s)) throw new ValidationError(`${label} must not contain an e-mail address.`);
-  if (/\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/.test(s)) throw new ValidationError(`${label} must not contain a phone or account number.`);
-  return s;
-}
+const today = todayIso;
 
 export function normalizeMerchant(s: string): string {
   return s

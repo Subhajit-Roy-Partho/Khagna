@@ -20,6 +20,64 @@ export function getDb(): Client {
   return _client;
 }
 
+
+// ---------- Extra benefits, per-user activation state and suggestions (docs/19) ----------
+// Kept as separate statements so the same list runs in the CREATE schema and in migrate().
+export const EXTRAS_SCHEMA: string[] = [
+  `CREATE TABLE IF NOT EXISTS card_extras (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id INTEGER,
+    bank TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    kind TEXT DEFAULT 'other',
+    merchant TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    reward_rate REAL DEFAULT 0,
+    reward_type TEXT DEFAULT 'cashback',
+    activation_required INTEGER DEFAULT 0,
+    activation_steps TEXT DEFAULT '',
+    url TEXT DEFAULT '',
+    expires_on TEXT NOT NULL,
+    status TEXT DEFAULT 'active',
+    verified INTEGER DEFAULT 0,
+    source TEXT DEFAULT 'community',
+    created_by TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_extras_card ON card_extras(card_id)",
+  "CREATE INDEX IF NOT EXISTS idx_extras_bank ON card_extras(bank)",
+  "CREATE INDEX IF NOT EXISTS idx_extras_status ON card_extras(status, expires_on)",
+  `CREATE TABLE IF NOT EXISTS user_extra_state (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    extra_id INTEGER NOT NULL,
+    activated INTEGER DEFAULT 0,
+    activated_on TEXT DEFAULT '',
+    hidden INTEGER DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id, extra_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_type TEXT NOT NULL,
+    target_id INTEGER,
+    card_id INTEGER,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    proposed TEXT DEFAULT '',
+    reporter_hash TEXT NOT NULL,
+    status TEXT DEFAULT 'open',
+    admin_note TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    resolved_at TEXT DEFAULT '',
+    UNIQUE(target_type, target_id, kind, reporter_hash)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_sugg_status ON suggestions(status)",
+  "CREATE INDEX IF NOT EXISTS idx_sugg_target ON suggestions(target_type, target_id)",
+  "CREATE INDEX IF NOT EXISTS idx_sugg_reporter ON suggestions(reporter_hash, created_at)",
+];
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS stores (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -246,6 +304,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail TEXT DEFAULT '',
   created_at TEXT DEFAULT (datetime('now'))
 );
+${EXTRAS_SCHEMA.join(";\n")};
 `;
 
 // Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
@@ -320,6 +379,7 @@ export async function migrate() {
   for (const [col, def] of [
     ["bonus_text", "TEXT DEFAULT ''"], ["bonus_reward", "TEXT DEFAULT ''"], ["bonus_target_spend", "REAL"],
     ["bonus_deadline", "TEXT DEFAULT ''"], ["bonus_spent", "REAL"], ["bonus_done", "INTEGER DEFAULT 0"],
+    ["bonus_deadline_assumed", "INTEGER DEFAULT 0"],
   ] as const) {
     if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
   }
@@ -345,6 +405,8 @@ export async function migrate() {
   for (const [col, def] of offerCols) {
     if (!ocols.has(col)) await db.execute(`ALTER TABLE user_card_offers ADD COLUMN ${col} ${def}`);
   }
+  // Extras + suggestions tables for databases that predate them (idempotent; also run at boot above).
+  await db.batch(EXTRAS_SCHEMA, "write");
   return true;
 }
 

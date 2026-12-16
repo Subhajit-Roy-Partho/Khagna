@@ -39,7 +39,9 @@ export type UserCard = {
   bonus_text: string;
   bonus_reward: string;
   bonus_target_spend: number | null;
-  bonus_deadline: string; // YYYY-MM-DD or ""
+  bonus_deadline: string; // YYYY-MM-DD; the server never leaves it blank while a bonus exists
+  /** true when the server filled bonus_deadline with a guess (the holder never picked a date) */
+  bonus_deadline_assumed: boolean;
   bonus_spent: number | null; // manual override; null = computed from transactions since opened_on
   bonus_done: number; // 0 | 1
   created_at: string;

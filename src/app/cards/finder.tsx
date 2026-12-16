@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Check, ChevronDown, CreditCard, ExternalLink, Fuel, Gift, Globe, Info, Pill, Plane, Plus, Search,
-  ShoppingCart, Trophy, Utensils, Wallet, X, Store, Smartphone, Bus, Clapperboard, type LucideIcon,
+  ShoppingCart, Sparkles, Trophy, Utensils, Wallet, X, Store, Smartphone, Bus, Clapperboard, type LucideIcon,
 } from "lucide-react";
 import { getOwned, toggleOwned, getOwnedOnly, setOwnedOnly } from "@/lib/owned-cards";
 import { walletRankId, walletToRankable } from "@/lib/wallet-engine";
@@ -13,6 +13,8 @@ import { HOLDER_TYPES, type WalletCard } from "@/lib/wallet-types";
 import { hasActiveSignup } from "@/lib/signup-bonus";
 import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
 import { fmtDate, webHref } from "@/components/wallet/wallet-utils";
+import ExtraCard from "@/components/extras/ExtraCard";
+import type { Extra } from "@/components/extras/types";
 import {
   CATEGORIES, genericFor, merchantById, merchantsFor, money, rankCards, formatRate, rewardLabel, searchMerchants,
   type CardRow, type CardWithBenefits, type CategoryId, type Merchant, type Ranked, type SortMode, type BenefitRow,
@@ -52,6 +54,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
   const [showAll, setShowAll] = useState(false);
   const [bonusOnly, setBonusOnly] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [extras, setExtras] = useState<Extra[] | null>(null);
 
   const merchant: Merchant = merchantById(sel.merchant) ?? genericFor(sel.cat);
 
@@ -70,6 +73,31 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Extra benefits: one GET after the cards are on screen, never blocks the first render, failure is silent.
+  const cardsReady = data !== null;
+  useEffect(() => {
+    if (!cardsReady) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch("/api/extras");
+        const j = await r.json();
+        if (!cancelled && j?.ok && Array.isArray(j.extras)) setExtras(j.extras as Extra[]);
+      } catch { /* the pill is optional */ }
+    })();
+    return () => { cancelled = true; };
+  }, [cardsReady]);
+  const extrasFor = useMemo(() => {
+    const byCard = new Map<number, Extra[]>();
+    const byBank = new Map<string, Extra[]>();
+    for (const e of extras ?? []) {
+      if (e.status === "removed" || e.state === "expired") continue;
+      if (e.card_id) byCard.set(e.card_id, [...(byCard.get(e.card_id) ?? []), e]);
+      else if (e.bank) byBank.set(e.bank.trim().toLowerCase(), [...(byBank.get(e.bank.trim().toLowerCase()) ?? []), e]);
+    }
+    return (card: CardRow): Extra[] => (card.id > 0 ? [...(byCard.get(card.id) ?? []), ...(byBank.get(String(card.bank).trim().toLowerCase()) ?? [])] : []);
+  }, [extras]);
 
   const loadWallet = useCallback(async () => {
     try {
@@ -317,14 +345,14 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
               )}
 
               {visible[0] && (
-                <TopPick r={visible[0]} merchant={merchant} spend={spend} mine={mine.has(visible[0].card.id)} wallet={walletByRank.get(visible[0].card.id)} signedIn={signedIn} busy={adding === visible[0].card.id} onMine={flipOwned} />
+                <TopPick r={visible[0]} extras={extrasFor(visible[0].card)} merchant={merchant} spend={spend} mine={mine.has(visible[0].card.id)} wallet={walletByRank.get(visible[0].card.id)} signedIn={signedIn} busy={adding === visible[0].card.id} onMine={flipOwned} />
               )}
 
               {shown.length > 1 && (
                 <ol className="surface divide-y divide-line overflow-hidden">
                   {shown.slice(1).map((r, i) => (
                     <CardRowItem
-                      key={r.card.id} r={r} rank={i + 2} spend={spend}
+                      key={r.card.id} r={r} extras={extrasFor(r.card)} rank={i + 2} spend={spend}
                       open={openId === r.card.id} onToggle={() => setOpenId(openId === r.card.id ? null : r.card.id)}
                       mine={mine.has(r.card.id)} wallet={walletByRank.get(r.card.id)} signedIn={signedIn} busy={adding === r.card.id} onMine={flipOwned}
                     />
@@ -542,8 +570,32 @@ function CardActions({ r, mine, wallet, signedIn, busy, onMine }: {
   );
 }
 
-function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
-  r: Ranked; merchant: Merchant; spend: number; mine: boolean; wallet?: WalletCard; signedIn: boolean; busy: boolean; onMine: (id: number) => void;
+function ExtrasPill({ n, cardId }: { n: number; cardId: number }) {
+  if (n < 1) return null;
+  return (
+    <Link href={`/cards/${cardId}#extras`} className="badge badge-brand shrink-0 whitespace-nowrap" aria-label={`${n} extra benefit${n === 1 ? "" : "s"}, open the card page`}>
+      <Sparkles size={11} aria-hidden /> Extras{n > 1 ? ` ${n}` : ""}
+    </Link>
+  );
+}
+
+function ExtrasList({ extras, cardId }: { extras: Extra[]; cardId: number }) {
+  if (extras.length === 0) return null;
+  return (
+    <div className="grid gap-2" data-testid="finder-extras">
+      <p className="eyebrow">Extra benefits</p>
+      <ul className="grid gap-2">
+        {extras.slice(0, 3).map((e) => (<li key={e.id}><ExtraCard extra={e} compact /></li>))}
+      </ul>
+      <Link href={`/cards/${cardId}#extras`} className="inline-flex min-h-[44px] w-fit items-center text-[12.5px] font-semibold text-brand-strong underline sm:min-h-0">
+        {extras.length > 3 ? `See all ${extras.length} on the card page` : "See details on the card page"}
+      </Link>
+    </div>
+  );
+}
+
+function TopPick({ r, extras, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
+  r: Ranked; extras: Extra[]; merchant: Merchant; spend: number; mine: boolean; wallet?: WalletCard; signedIn: boolean; busy: boolean; onMine: (id: number) => void;
 }) {
   const caveats = benefitCaveats(r);
   return (
@@ -560,10 +612,11 @@ function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
           <p className="text-sm text-ink-mute">
             {r.card.bank} · {Number(r.card.annual_fee) > 0 ? `$${r.card.annual_fee}/yr fee` : wallet && wallet.annual_fee_override === 0 && wallet.holder_type !== "primary" ? "$0 fee for you" : "No annual fee"}{Number(r.card.rating) > 0 ? ` · ★ ${r.card.rating}` : ""}
           </p>
-          {(wallet && holderBadge(wallet)) || r.best.benefit.id < 0 ? (
+          {(wallet && holderBadge(wallet)) || r.best.benefit.id < 0 || extras.length > 0 ? (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {holderBadge(wallet)}
               {r.best.benefit.id < 0 && <span className="badge badge-brand">Your pick</span>}
+              <ExtrasPill n={extras.length} cardId={r.card.id} />
             </div>
           ) : null}
           <p className="mt-2 text-sm text-ink-soft">{r.best.benefit.description}</p>
@@ -575,6 +628,7 @@ function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
           {(hasActiveSignup(r.card) || wallet?.bonus) && (
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-2.5"><SignupBlock card={r.card} wallet={wallet} detailed /></div>
           )}
+          {extras.length > 0 && <div className="mt-3"><ExtrasList extras={extras} cardId={r.card.id} /></div>}
         </div>
         <div className="flex items-end justify-between gap-3 sm:block sm:text-right">
           <div>
@@ -595,8 +649,8 @@ function TopPick({ r, merchant, spend, mine, wallet, signedIn, busy, onMine }: {
   );
 }
 
-function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, busy, onMine }: {
-  r: Ranked; rank: number; spend: number; open: boolean; onToggle: () => void; mine: boolean; wallet?: WalletCard; signedIn: boolean; busy: boolean; onMine: (id: number) => void;
+function CardRowItem({ r, extras, rank, spend, open, onToggle, mine, wallet, signedIn, busy, onMine }: {
+  r: Ranked; extras: Extra[]; rank: number; spend: number; open: boolean; onToggle: () => void; mine: boolean; wallet?: WalletCard; signedIn: boolean; busy: boolean; onMine: (id: number) => void;
 }) {
   const caveats = benefitCaveats(r);
   const hasBonus = hasActiveSignup(r.card) || !!wallet?.bonus;
@@ -607,7 +661,9 @@ function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, b
         <CardArt card={r.card} size="sm" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{r.card.name}</span>
-          <span className="block truncate text-xs text-ink-mute">{r.card.bank}{mine ? " · In my cards" : ""}{wallet && wallet.holder_type !== "primary" ? " · Authorized user" : ""}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-mute">
+            <span className="truncate">{r.card.bank}{mine ? " · In my cards" : ""}{wallet && wallet.holder_type !== "primary" ? " · Authorized user" : ""}</span>
+          </span>
         </span>
         <span className="shrink-0 text-right">
           <span className="tnum block text-lg font-bold leading-tight text-ink">{formatRate(r.rate, r.rewardType)}</span>
@@ -615,9 +671,12 @@ function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, b
         </span>
         <ChevronDown size={16} className={`shrink-0 text-ink-mute transition ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {hasBonus && !open && (
-        <div className="px-4 pb-3 sm:pl-[4.25rem]"><SignupBlock card={r.card} wallet={wallet} detailed={false} /></div>
-      )}
+      {(hasBonus && !open) || extras.length > 0 ? (
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 pb-3 sm:pl-[4.25rem]">
+          {hasBonus && !open && <div className="min-w-0 flex-1"><SignupBlock card={r.card} wallet={wallet} detailed={false} /></div>}
+          <ExtrasPill n={extras.length} cardId={r.card.id} />
+        </div>
+      ) : null}
       {open && (
         <div className="grid gap-3 border-t border-line bg-canvas px-4 py-4 sm:pl-[4.25rem]">
           <p className="text-sm text-ink-soft">{r.best.benefit.description}</p>
@@ -625,6 +684,7 @@ function CardRowItem({ r, rank, spend, open, onToggle, mine, wallet, signedIn, b
           {caveats.length > 0 && (
             <div className="flex flex-wrap gap-1.5">{caveats.map((c) => <span key={c} className="badge badge-amber whitespace-normal text-left">{c}</span>)}</div>
           )}
+          <ExtrasList extras={extras} cardId={r.card.id} />
           {r.others.length > 0 && (
             <ul className="grid gap-1 text-xs text-ink-mute">
               {r.others.slice(0, 3).map((o) => (

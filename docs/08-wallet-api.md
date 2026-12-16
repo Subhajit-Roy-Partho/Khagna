@@ -32,3 +32,11 @@ Dynamic route params are Promises in this Next.js version: `{ params }: { params
 | `GET /api/wallet/import/template` | `?download=1`, `?kind=prompt\|json` | example file or the AI-agent prompt |
 | `GET/POST/DELETE /api/offers/community` | see 14 | shared offers with unverified / reported / conflict badges |
 | `DELETE /api/wallet` | `{confirm:"DELETE"}` | `{ok}` deletes ALL of the caller's wallet data |
+
+## Sign-up bonus deadline (docs/18, 19)
+A card with a tracked bonus (`bonus_text`, `bonus_reward` or `bonus_target_spend`) never has a blank `bonus_deadline`.
+`POST`/`PATCH /api/wallet` and the YAML/JSON import fill it when the caller gives none: `opened_on + catalog signup_days` when both
+are known, else today + 90 days (`DEFAULT_ASSUMED_DAYS`), and set `bonus_deadline_assumed = 1` (returned as a boolean on each card and as
+`bonus.deadlineAssumed`). A typed date sets it to 0. The flag cannot be written by the client. An assumed date stays put on later edits
+and only follows `opened_on` when the catalog window is known. Export (yaml) omits an assumed deadline, so a re-import assumes it again.
+`GET /api/extras?mine=1` (docs/19) lists extra benefits for the wallet's cards.
