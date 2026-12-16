@@ -154,7 +154,7 @@ export default function CardDetailClient({
         <div className="flex flex-wrap items-start gap-4">
           {String(card.image_url || "") ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={String(card.image_url)} alt={String(card.name)} className="h-28 w-44 shrink-0 rounded-lg border border-line object-cover" />
+            <img src={String(card.image_url)} alt={String(card.name)} referrerPolicy="no-referrer" className="h-28 w-44 shrink-0 rounded-lg border border-line bg-white object-contain" />
           ) : (
             <span className="grid h-28 w-44 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden="true">
               <CreditCard size={28} />

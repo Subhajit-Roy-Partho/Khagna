@@ -183,7 +183,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Delta SkyMiles Gold",
     bank: "American Express",
-    image_url: "",
+    image_url: "https://icm.aexp-static.com/Internet/Acquisition/US_en/AppContent/OneSite/category/cardarts/gold-delta-skymiles.png",
     annual_fee: 150,
     rating: 4.3,
     apply_url: "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/",
@@ -216,7 +216,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Savor Cash Rewards",
     bank: "Capital One",
-    image_url: "",
+    image_url: "https://ecm.capitalone.com/WCM/card/products/og/savor.png",
     annual_fee: 0,
     rating: 4.7,
     apply_url: "https://www.capitalone.com/credit-cards/savor/",
@@ -235,7 +235,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Venture X",
     bank: "Capital One",
-    image_url: "",
+    image_url: "https://ecm.capitalone.com/WCM/card/pages/open-graph/venture-x.png",
     annual_fee: 395,
     rating: 4.6,
     apply_url: "https://www.capitalone.com/credit-cards/venture-x/",
@@ -251,7 +251,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Venture Rewards",
     bank: "Capital One",
-    image_url: "",
+    image_url: "https://ecm.capitalone.com/WCM/card/products/venture-card-art.png",
     annual_fee: 95,
     rating: 4.5,
     apply_url: "https://www.capitalone.com/credit-cards/venture/",
@@ -267,7 +267,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "VentureOne Rewards",
     bank: "Capital One",
-    image_url: "",
+    image_url: "https://ecm.capitalone.com/WCM/card/products/og/ventureone.png",
     annual_fee: 0,
     rating: 4.2,
     apply_url: "https://www.capitalone.com/credit-cards/ventureone/",
@@ -283,7 +283,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Quicksilver",
     bank: "Capital One",
-    image_url: "",
+    image_url: "https://ecm.capitalone.com/WCM/card/pages/open-graph/quicksilver-qs.png",
     annual_fee: 0,
     rating: 4.4,
     apply_url: "https://www.capitalone.com/credit-cards/quicksilver/",
@@ -298,7 +298,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Sapphire Preferred",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/sapphire-preferredcard2026.png",
     annual_fee: 95,
     rating: 4.7,
     apply_url: "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred",
@@ -316,7 +316,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Sapphire Reserve",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/site-assets/sapphire-halopalm/SR_card_shadow.png",
     annual_fee: 795,
     rating: 4.6,
     apply_url: "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
@@ -334,7 +334,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Freedom Flex",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/bcs/api/images/file/public-card-marketplace/freedom_flex_card.png",
     annual_fee: 0,
     rating: 4.4,
     apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex",
@@ -352,7 +352,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Freedom Unlimited",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/freedom_unlimited_card_alt.png",
     annual_fee: 0,
     rating: 4.4,
     apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited",
@@ -369,7 +369,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Marriott Bonvoy Boundless",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/marriott-bonvoy-boundless-card.png",
     annual_fee: 95,
     rating: 4.2,
     apply_url: "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless",
@@ -387,7 +387,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Explorer (United)",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/bcs/api/images/file/public-card-marketplace/united_explorer_new_card.png",
     annual_fee: 150, // $0 intro first year, then $150 (issuer page, Dec 2026)
     rating: 4.2,
     apply_url: "https://creditcards.chase.com/travel-credit-cards/united/united-explorer",
@@ -404,7 +404,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Prime Visa",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/prime-visa.png",
     annual_fee: 0,
     rating: 4.4,
     apply_url: "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards",
@@ -573,7 +573,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Customized Cash Rewards",
     bank: "Bank of America",
-    image_url: "",
+    image_url: "https://www.bankofamerica.com/content/images/ContextualSiteGraphics/CreditCardArt/en_US/Approved_PCM/8ckn_cshsigcm_v_250x158.png",
     annual_fee: 0,
     rating: 4.5,
     apply_url: "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/",
@@ -589,7 +589,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Travel Rewards",
     bank: "Bank of America",
-    image_url: "",
+    image_url: "https://www.bankofamerica.com/content/images/ContextualSiteGraphics/CreditCardArt/en_US/Approved_PCM/8blm_trvsigcm_v_250x158.png",
     annual_fee: 0,
     rating: 4.3,
     apply_url: "https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/",
@@ -672,7 +672,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Altitude Go",
     bank: "U.S. Bank",
-    image_url: "",
+    image_url: "https://www.usbank.com/content/dam/usbank/en/images/illustrations/card-art/credit-cards/photo-altitude-go-angle-left.png",
     annual_fee: 0,
     rating: 4.6,
     apply_url: "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html",
@@ -778,7 +778,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Altitude Connect",
     bank: "U.S. Bank",
-    image_url: "",
+    image_url: "https://www.usbank.com/content/dam/usbank/en/images/illustrations/card-art/credit-cards/photo-altitude-connect-angle-left.png",
     annual_fee: 0,
     rating: 4.5,
     apply_url: "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html",
@@ -799,7 +799,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Robinhood Gold Card",
     bank: "Robinhood",
-    image_url: "",
+    image_url: "https://cdn.robinhood.com/app_assets/credit-card/gold/web/robinhood-gold-card.png",
     annual_fee: 0,
     rating: 4.5,
     apply_url: "https://robinhood.com/creditcard/",
@@ -811,7 +811,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Freedom Rise",
     bank: "Chase",
-    image_url: "",
+    image_url: "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/freedom_rise_alt_card2.png",
     annual_fee: 0,
     rating: 4.0,
     apply_url: "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise",
@@ -826,7 +826,7 @@ export const USA_CARDS: UsaCard[] = [
   {
     name: "Frontier Airlines World Mastercard",
     bank: "Barclays",
-    image_url: "",
+    image_url: "https://www.barclaysus.com/content/dam/bcuspublic/adobe-dam/frontier/FTF_card_rRGB_Fee_MC_NoBleed_padding.png",
     annual_fee: 99,
     rating: 4.0,
     apply_url: "https://www.barclaysus.com/banking/cards/frontier-airlines-world-mastercard/",

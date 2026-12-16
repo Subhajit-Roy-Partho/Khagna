@@ -118,7 +118,8 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
   const visible = ranked.filter((r) => (!mineOnly || mine.has(r.card.id)) && (!bonusOnly || hasActiveSignup(r.card)));
   const top = ranked[0];
   const bestMine = ranked.find((r) => mine.has(r.card.id));
-  const shown = showAll ? visible : visible.slice(0, 8);
+  const walletLoading = signedIn && !wallet;
+  const shown = showAll || mineOnly ? visible : visible.slice(0, 8);
 
   function pickCategory(cat: CategoryId) {
     setSel({ cat, merchant: genericFor(cat).id });
@@ -252,7 +253,13 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-ink-soft">
                   Best cards for <b className="text-ink">{merchant.generic ? CATEGORIES.find((c) => c.id === merchant.category)?.label : merchant.name}</b>
-                  <span className="text-ink-mute"> · {ranked.length} cards compared</span>
+                  <span className="text-ink-mute">
+                    {mineOnly
+                      ? ` · showing your ${visible.length} ${visible.length === 1 ? "card" : "cards"} (of ${ranked.length})`
+                      : bonusOnly
+                        ? ` · ${visible.length} with a sign-up bonus (of ${ranked.length})`
+                        : ` · ${ranked.length} cards compared`}
+                  </span>
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   {bonusCount > 0 && (
@@ -279,7 +286,11 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
                 <p className="notice notice-info flex items-start gap-2"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{merchant.note}</p>
               )}
 
-              {mineOnly && ownedCount === 0 && (
+              {mineOnly && ownedCount === 0 && walletLoading && (
+                <p className="notice">Loading your wallet…</p>
+              )}
+
+              {mineOnly && ownedCount === 0 && !walletLoading && (
                 <div className="notice flex flex-wrap items-center justify-between gap-2">
                   <span>You haven&apos;t marked any cards as yours yet. Tap <b>{signedIn ? "Add to my wallet" : "Add to my cards"}</b> on a card, or browse all cards.</span>
                   <button className="btn btn-secondary btn-sm" onClick={() => flipMineOnly(false)}>Show all cards</button>
@@ -299,7 +310,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
                 </div>
               )}
 
-              {visible.length === 0 && !(mineOnly && ownedCount === 0) && (
+              {visible.length === 0 && !(mineOnly && ownedCount === 0) && !walletLoading && (
                 <p className="rounded-xl border border-dashed border-line-strong p-8 text-center text-sm text-ink-mute">
                   {bonusOnly ? "No card with a sign-up bonus matches here. Turn off the Sign-up bonus filter to see every card." : "No card in the catalog earns a bonus here. Try another category or turn on rotating offers."}
                 </p>
@@ -321,7 +332,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
                 </ol>
               )}
 
-              {visible.length > 8 && (
+              {!mineOnly && visible.length > 8 && (
                 <button className="btn btn-secondary mx-auto" onClick={() => setShowAll((v) => !v)}>
                   {showAll ? "Show fewer" : `Show all ${visible.length} cards`}
                 </button>
@@ -420,9 +431,17 @@ function StorePicker({ merchant, onPick }: { merchant: Merchant; onPick: (m: Mer
 
 function CardArt({ card, size = "md" }: { card: CardRow; size?: "sm" | "md" }) {
   const dims = size === "md" ? "h-[68px] w-[108px]" : "h-10 w-16";
-  if (card.image_url) {
-    // eslint-disable-next-line @next/next/no-img-element -- user-uploaded Cloudinary image
-    return <img src={card.image_url} alt="" loading="lazy" className={`${dims} shrink-0 rounded-lg border border-line object-cover`} />;
+  const [failed, setFailed] = useState(false);
+  if (card.image_url && !failed) {
+    // Hotlinked issuer art (or a user upload): a dead link falls back to the tile below.
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- external issuer / Cloudinary image
+      <img
+        src={card.image_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={`${dims} shrink-0 rounded-lg border border-line bg-white object-contain`}
+      />
+    );
   }
   return (
     <span className={`${dims} relative shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-slate-800 to-slate-600 p-2 text-white shadow-sm`} aria-hidden>

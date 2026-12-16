@@ -19,14 +19,15 @@ export async function seedUsaCards(): Promise<SeedResult> {
   let bensKept = 0;
   for (const c of USA_CARDS) {
     const ex = (
-      await db.execute({ sql: "SELECT id, bank_website, apply_url, customer_care, fraud_number FROM cards WHERE name=? AND bank=? LIMIT 1", args: [c.name, c.bank] })
-    ).rows[0] as unknown as { id: number; bank_website: string; apply_url: string; customer_care: string; fraud_number: string } | undefined;
+      await db.execute({ sql: "SELECT id, image_url, bank_website, apply_url, customer_care, fraud_number FROM cards WHERE name=? AND bank=? LIMIT 1", args: [c.name, c.bank] })
+    ).rows[0] as unknown as { id: number; image_url: string; bank_website: string; apply_url: string; customer_care: string; fraud_number: string } | undefined;
     let id: number;
     if (ex) {
       id = Number(ex.id);
       cardsKept++;
       // backfill blank fields only: never overwrite what a user typed or edited
       for (const [col, val] of [
+        ["image_url", c.image_url],
         ["bank_website", c.bank_website],
         ["apply_url", c.apply_url],
         ["customer_care", c.customer_care ?? ""],
