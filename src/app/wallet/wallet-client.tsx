@@ -16,6 +16,7 @@ import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
 import InsightsPanel from "@/components/wallet/InsightsPanel";
 import AgentInbox from "@/components/agents/AgentInbox";
+import OnboardingChecklist from "@/components/wallet/OnboardingChecklist";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
 import { UpcomingPanel } from "@/components/wallet/Upcoming";
 import { fetchDeadlines, publishCounts } from "@/components/wallet/deadlines-client";
@@ -221,6 +222,7 @@ function WalletView() {
       )}
 
       <SummaryStrip loading={loading} summary={summary} cards={cards ?? []} />
+      {cards && !loadError && <OnboardingChecklist cards={cards} extras={myExtras.extras} onAdd={() => setAddOpen(true)} />}
 
       {cards && cards.length > 0 && <QuickLinks cards={cards} today={today} />}
 
