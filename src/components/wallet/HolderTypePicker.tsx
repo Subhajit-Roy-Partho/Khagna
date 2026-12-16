@@ -14,7 +14,7 @@ export default function HolderTypePicker({
   return (
     <fieldset>
       <legend className="field-label">Your role on this card</legend>
-      <div className="mt-2 grid gap-2">
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
         {HOLDER_TYPES.map((h) => (
           <label
             key={h.id}

@@ -69,17 +69,17 @@ export default function SettingsTab({
   }
 
   return (
-    <div className="grid gap-6">
-      <form onSubmit={save} className="surface surface-pad grid gap-5" noValidate>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <form onSubmit={save} className="surface surface-pad grid grid-cols-[minmax(0,1fr)] gap-5" noValidate>
         <div>
           <h2 className="section-title">Card settings</h2>
           <p className="text-[13px] text-ink-mute">Change your role, the fee you pay, balances and dates.</p>
         </div>
 
         {custom && (
-          <div className="grid gap-3 rounded-xl border border-line p-3.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-line p-3.5">
             <h3 className="text-[13px] font-semibold text-ink">Custom card</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
               <Field label="Card name" error={custErrors.name}>
                 <input className="input" value={cust.name} maxLength={80} onChange={(e) => setCust({ ...cust, name: e.target.value })} autoComplete="off" />
               </Field>
@@ -110,7 +110,7 @@ export default function SettingsTab({
         </div>
       </form>
 
-      <section aria-labelledby="remove-h" className="surface surface-pad grid gap-3">
+      <section aria-labelledby="remove-h" className="surface surface-pad grid grid-cols-[minmax(0,1fr)] gap-3">
         <div>
           <h2 id="remove-h" className="section-title">Remove from wallet</h2>
           <p className="text-[13px] text-ink-mute">Deletes this card with its picks, custom benefits, offers and transactions. If you only closed the account, set its status to Closed instead.</p>

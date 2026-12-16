@@ -48,7 +48,7 @@ export default function OverviewTab() {
   const { data, error, loading, reload } = useLoad(() => api<{ stats: AdminStats }>("/api/admin/stats").then((r) => r.stats));
   if (loading && !data)
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <Skeletons rows={3} h="h-20" />
         <Skeletons rows={2} h="h-40" />
       </div>
@@ -58,7 +58,7 @@ export default function OverviewTab() {
   const s = data;
   const statuses = Object.entries(s.crawl.byStatus).sort((a, b) => b[1] - a[1]);
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {error && <ErrorNotice message={error} onRetry={reload} />}
       <div className="flex justify-end">
         <button className="btn btn-secondary btn-sm" onClick={reload} disabled={loading}>

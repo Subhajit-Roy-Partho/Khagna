@@ -40,7 +40,7 @@ export default function AdminClient({ me }: { me: string }) {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <div className="page-header">
         <div>
           <p className="eyebrow flex items-center gap-1.5">

@@ -117,7 +117,7 @@ export default function Sheet({
             type="button"
             onClick={() => dismissRef.current && closeRef.current()}
             aria-label="Close"
-            className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-mute hover:bg-slate-100 hover:text-ink"
+            className="-mr-2 grid grid-cols-[minmax(0,1fr)] h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-mute hover:bg-slate-100 hover:text-ink"
           >
             <X size={18} aria-hidden />
           </button>

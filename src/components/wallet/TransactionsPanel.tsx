@@ -153,7 +153,7 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
           <div className={`notice ${status.kind === "error" ? "notice-error" : "notice-info"} flex items-start gap-2`} role={status.kind === "error" ? "alert" : "status"}>
             {status.kind === "error" ? <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> : <Check size={16} className="mt-0.5 shrink-0" aria-hidden />}
             <p className="min-w-0 flex-1 break-words">{status.text}</p>
-            <button type="button" aria-label="Dismiss" onClick={() => setStatus(null)} className="-m-2 grid h-10 w-10 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
+            <button type="button" aria-label="Dismiss" onClick={() => setStatus(null)} className="-m-2 grid grid-cols-[minmax(0,1fr)] h-10 w-10 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
               <X size={15} aria-hidden />
             </button>
           </div>
@@ -312,7 +312,7 @@ function AddForm({ cardId, onDone, onError }: { cardId: number; onDone: (msg: st
 
   return (
     <form onSubmit={submit} className="surface surface-pad space-y-3" aria-label="Add transaction">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         <div>
           <label className="field-label" htmlFor={`${id}-date`}>Date</label>
           <input id={`${id}-date`} type="date" className="input w-full" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -429,7 +429,7 @@ function ImportFlow({ cardId, onDone, onClose }: { cardId: number; onDone: (msg:
             <span className="badge badge-brand">{imp.format.name}</span>
             <span className="text-ink-mute">{imp.fileName} - {imp.rows.length} rows</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {colSelect("Date", "date")}
             {colSelect("Description", "description")}
             {colSelect("Amount", "amount")}

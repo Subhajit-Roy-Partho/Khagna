@@ -96,10 +96,10 @@ function CardView({ id }: { id: number }) {
   if (error && !card) {
     if (error.status === 401) return <SignInPrompt text="Your session has ended. Sign in again to see this card." />;
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <BackLink />
         <div className="surface surface-pad mx-auto flex max-w-md flex-col items-center text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden><CreditCard size={22} /></span>
+          <span className="grid grid-cols-[minmax(0,1fr)] h-12 w-12 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden><CreditCard size={22} /></span>
           <p className="section-title mt-3">{error.status === 404 ? "Card not found" : "Could not load this card"}</p>
           <p className="page-sub">{error.status === 404 ? "It may have been removed from your wallet." : error.text}</p>
           {error.status !== 404 && <button type="button" className="btn btn-secondary btn-sm mt-4" onClick={() => void load()}>Try again</button>}
@@ -110,7 +110,7 @@ function CardView({ id }: { id: number }) {
   }
   if (!card) {
     return (
-      <div className="grid gap-4" aria-busy="true" aria-label="Loading card">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4" aria-busy="true" aria-label="Loading card">
         <BackLink />
         <div className="skeleton h-24" />
         <div className="skeleton h-10" />
@@ -123,7 +123,7 @@ function CardView({ id }: { id: number }) {
   const update = (fn: (c: WalletCard) => WalletCard) => setCard((c) => (c ? fn(c) : c));
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <BackLink />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

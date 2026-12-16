@@ -11,7 +11,7 @@ export default function CatalogBonusText({ c }: { c: Pick<CardRow, "signup_text"
   const src = webHref(c.signup_source ?? "");
   const text = c.signup_text ?? "";
   return (
-    <div className="grid gap-1 text-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
       <p className="font-semibold text-ink">{text}</p>
       {c.signup_conditions && <p className="text-[13px] text-ink-soft">{c.signup_conditions}</p>}
       <p className="text-[12px] text-ink-mute">

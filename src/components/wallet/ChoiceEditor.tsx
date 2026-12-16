@@ -92,7 +92,7 @@ export default function ChoiceEditor({
           <span>Choose up to {slot.picks}</span>
           <span className="tnum text-ink-mute" aria-live="polite">{picks.length} of {slot.picks} selected</span>
         </legend>
-        <div className="mt-2 grid gap-1.5">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
           {slot.options.map((o) => {
             const on = picks.includes(o.id);
             const off = !on && full;

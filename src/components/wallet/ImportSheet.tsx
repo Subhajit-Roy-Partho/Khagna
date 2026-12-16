@@ -194,7 +194,7 @@ function ImportBody({ onClose, onDone }: { onClose: () => void; onDone: () => vo
         dismissible={!busy}
         scrollKey={step}
       >
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <NoticeBar notice={notice} onClose={clear} />
 
           {step === "input" && (
@@ -203,7 +203,7 @@ function ImportBody({ onClose, onDone }: { onClose: () => void; onDone: () => vo
                 Ask your own AI agent to read your logged-in card pages and write the file. Only offers, credits, reward categories, activation and expiry are needed.
                 Full card numbers, CVV, passwords and account numbers are never accepted (the last 4 digits only).
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
                 <a className="btn btn-secondary" href="/api/wallet/import/template?download=1" download>
                   <Download size={16} aria-hidden /> Download template
                 </a>
@@ -241,7 +241,7 @@ function ImportBody({ onClose, onDone }: { onClose: () => void; onDone: () => vo
 
           {step === "preview" && plan && (
             <>
-              <fieldset className="grid gap-1.5">
+              <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 <legend className="field-label">If a card or offer is already in your wallet</legend>
                 <select className="input" value={policy} disabled={busy} onChange={(e) => void changePolicy(e.target.value as OnConflict)} aria-describedby="imp-policy-help">
                   {POLICIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -249,7 +249,7 @@ function ImportBody({ onClose, onDone }: { onClose: () => void; onDone: () => vo
                 <p id="imp-policy-help" className="text-[12px] text-ink-mute">{POLICIES.find((p) => p.id === policy)?.help}</p>
               </fieldset>
 
-              <div className="grid gap-0.5 rounded-xl border border-line bg-slate-50 px-3 py-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-xl border border-line bg-slate-50 px-3 py-2">
                 <CountLine label="Cards" c={plan.counts.cards} />
                 <CountLine label="Offers" c={plan.counts.offers} />
                 {(plan.counts.benefits.create + plan.counts.benefits.update + plan.counts.benefits.error > 0) && <CountLine label="Benefits" c={plan.counts.benefits} />}

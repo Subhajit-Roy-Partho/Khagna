@@ -167,7 +167,7 @@ export default function AddCardSheet({
   return (
     <Sheet open onClose={onClose} title={title} description={description} size="lg" footer={footer} dismissible={!saving} scrollKey={step}>
       {step === "pick" && (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-mute" aria-hidden />
             <input
@@ -196,7 +196,7 @@ export default function AddCardSheet({
 
           {catError && <p role="alert" className="notice notice-error">{catError} You can still add a custom card.</p>}
           {!catalog && !catError && (
-            <div className="grid gap-2" aria-busy="true" aria-label="Loading catalog">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-busy="true" aria-label="Loading catalog">
               {[0, 1, 2, 3].map((i) => (<div key={i} className="skeleton h-14" />))}
             </div>
           )}
@@ -206,7 +206,7 @@ export default function AddCardSheet({
           {groups.map((g) => (
             <section key={g.bank} aria-label={g.bank}>
               <h3 className="eyebrow mb-1.5 px-1">{g.bank}</h3>
-              <ul className="grid gap-1.5">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {g.cards.map((c) => (
                   <li key={c.id}>
                     <button
@@ -214,7 +214,7 @@ export default function AddCardSheet({
                       onClick={() => choose({ kind: "catalog", card: c })}
                       className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-left transition hover:border-line-strong hover:bg-slate-50"
                     >
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden><CreditCard size={17} /></span>
+                      <span className="grid grid-cols-[minmax(0,1fr)] h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden><CreditCard size={17} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-ink">{c.name}</span>
                         <span className="block truncate text-[12.5px] text-ink-mute">
@@ -233,7 +233,7 @@ export default function AddCardSheet({
       )}
 
       {step === "details" && picked && (
-        <div className="grid gap-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <div className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-3 py-2.5">
             <span className="icon-tile shrink-0" aria-hidden><CreditCard size={17} /></span>
             <div className="min-w-0">
@@ -246,9 +246,9 @@ export default function AddCardSheet({
           </div>
 
           {picked.kind === "custom" && (
-            <div className="grid gap-3 rounded-xl border border-line p-3.5">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-line p-3.5">
               <h3 className="section-title">About this card</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                 <Field label="Card name" error={custom.name === "" ? undefined : customErrors.name}>
                   <input className="input" value={custom.name} maxLength={80} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="e.g. PayPal Cashback Mastercard" autoComplete="off" />
                 </Field>
@@ -260,7 +260,7 @@ export default function AddCardSheet({
                 <input className="input tnum" inputMode="decimal" value={custom.fee} onChange={(e) => setCustom({ ...custom, fee: e.target.value })} autoComplete="off" />
               </Field>
 
-              <div className="grid gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-[13px] font-semibold text-ink">Rewards</h4>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCustomBens([...customBens, emptyBenefit()])}>
@@ -295,7 +295,7 @@ export default function AddCardSheet({
           />
           <details className="rounded-xl border border-line p-3.5">
             <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-ink">Sign-up bonus (optional)</summary>
-            <div className="mt-2 grid gap-3">
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3">
               <p className="text-[12.5px] text-ink-mute">Track a welcome bonus with a spend target. You can also do this later from the card page.</p>
               {picked.kind === "catalog" && hasActiveSignup(picked.card) && (
                 <button
@@ -336,7 +336,7 @@ export default function AddCardSheet({
       )}
 
       {step === "choices" && created && (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <p className="notice notice-info flex items-start gap-2 text-[13px]">
             <Check size={15} className="mt-0.5 shrink-0" aria-hidden /> {created.name} was added to your wallet.
           </p>

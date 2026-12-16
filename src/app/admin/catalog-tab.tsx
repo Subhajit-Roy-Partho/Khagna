@@ -66,7 +66,7 @@ export default function CatalogTab() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="surface surface-pad flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="section-title">Seed USA catalog</h2>
@@ -108,7 +108,7 @@ export default function CatalogTab() {
       ) : cards.length === 0 && !error ? (
         <Empty title={data?.length ? "No cards match this filter" : "The catalog is empty"}>{data?.length ? "Clear the filter to see every card." : "Use Seed USA catalog to add the curated list."}</Empty>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-3">
           {cards.map((c) => (
             <li key={c.id} className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">

@@ -144,7 +144,7 @@ export default function CardDetailClient({
   const signupLive = hasActiveSignup(signup);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid gap-5">
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Link href="/cards" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
         <ArrowLeft size={16} aria-hidden />
         All cards
@@ -160,7 +160,7 @@ export default function CardDetailClient({
               <CreditCard size={28} />
             </span>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[min(100%,15rem)] flex-1">
             <h1 className="page-title">{String(card.name)}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="badge">{String(card.bank)}</span>

@@ -25,7 +25,7 @@ export default function WalletClient() {
   if (status === "loading") return <WalletSkeleton />;
   if (status === "unauthenticated") {
     return (
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <Header />
         <SignInPrompt text="Sign in to keep every card you own in one private wallet: fees, due dates, offers, custom categories and spending." />
       </div>
@@ -59,12 +59,12 @@ function Header({ onAdd, onImport }: { onAdd?: () => void; onImport?: () => void
 
 function WalletSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy="true" aria-label="Loading wallet">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-busy="true" aria-label="Loading wallet">
       <Header />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (<div key={i} className="skeleton h-20" />))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (<div key={i} className="skeleton h-36" />))}
       </div>
     </div>
@@ -123,7 +123,7 @@ function WalletView() {
 
   if (unauth) {
     return (
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <Header />
         <SignInPrompt text="Your session has ended. Sign in again to see your wallet." />
       </div>
@@ -165,7 +165,7 @@ function WalletView() {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Header onAdd={() => setAddOpen(true)} onImport={() => setImportOpen(true)} />
       <NoticeBar notice={notice} onClose={clear} />
 
@@ -206,7 +206,7 @@ function WalletView() {
           </button>
         </div>
       ) : (
-        <section aria-label="Your cards" className="grid gap-3">
+        <section aria-label="Your cards" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div role="group" aria-label="Filter cards" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
               {(["all", "active", "closed"] as Filter[]).map((f) => (
@@ -230,13 +230,13 @@ function WalletView() {
           </div>
 
           {loading ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
               {[0, 1, 2].map((i) => (<div key={i} className="skeleton h-36" />))}
             </div>
           ) : visible.length === 0 ? (
             <p className="surface surface-pad text-center text-sm text-ink-mute">No cards match your filter.</p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {visible.map((c) => (
                 <li key={c.id}><CardTile c={c} today={today} /></li>
               ))}
@@ -247,7 +247,7 @@ function WalletView() {
 
       {cards && cards.length > 0 && <InsightsPanel />}
 
-      <section aria-labelledby="your-data" className="surface surface-pad grid gap-3">
+      <section aria-labelledby="your-data" className="surface surface-pad grid grid-cols-[minmax(0,1fr)] gap-3">
         <div>
           <h2 id="your-data" className="section-title">Your data</h2>
           <p className="text-[13px] text-ink-mute">Your wallet is stored only against your account. Download a copy any time, or delete it all.</p>
@@ -377,7 +377,7 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
         </div>
       )}
 
-      <div className="mt-auto grid gap-0.5 text-[12.5px] text-ink-soft">
+      <div className="mt-auto grid grid-cols-[minmax(0,1fr)] gap-0.5 text-[12.5px] text-ink-soft">
         <p className="tnum font-medium text-ink">{feeText(c)}</p>
         {rewards.length > 0 && <p className="truncate" title={rewards.map((r) => r.text).join(", ")}>{rewards.map((r) => r.text).join(" · ")}</p>}
         {(c.statement_day || c.due_day) && (

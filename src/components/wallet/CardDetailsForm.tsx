@@ -133,8 +133,8 @@ export default function CardDetailsForm({
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         <Field label="Nickname (optional)" error={errors.nickname}>
           <input className="input" value={form.nickname} maxLength={60} onChange={(e) => set("nickname", e.target.value)} placeholder="e.g. Everyday card" autoComplete="off" />
         </Field>

@@ -31,7 +31,7 @@ export function NoticeBar({ notice, onClose }: { notice: NoticeState; onClose?: 
       {err ? <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> : <Check size={16} className="mt-0.5 shrink-0" aria-hidden />}
       <p className="min-w-0 flex-1 break-words">{notice.text}</p>
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Dismiss" className="-m-2 grid h-10 w-10 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
+        <button type="button" onClick={onClose} aria-label="Dismiss" className="-m-2 grid grid-cols-[minmax(0,1fr)] h-10 w-10 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
           <X size={15} aria-hidden />
         </button>
       )}

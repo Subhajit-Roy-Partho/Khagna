@@ -87,7 +87,7 @@ export default function CommunityOffers({
   }
 
   return (
-    <section aria-labelledby="community-offers-h" className="grid gap-3">
+    <section aria-labelledby="community-offers-h" className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="community-offers-h" className="section-title">Community offers</h3>
         <button type="button" className="chip" aria-pressed={showExpired} onClick={() => setShowExpired((v) => !v)}>
@@ -109,11 +109,11 @@ export default function CommunityOffers({
       ) : offers && offers.length === 0 ? (
         <p className="surface surface-pad text-sm text-ink-mute">No community offers for this card yet. Add one of yours and leave sharing on to start the list.</p>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-3">
           {(offers ?? []).map((o) => {
             const ex = expiryText(o);
             return (
-              <li key={o.id} className="surface grid gap-2 p-3.5">
+              <li key={o.id} className="surface grid grid-cols-[minmax(0,1fr)] gap-2 p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <BadgeFor o={o} />
                   {o.badge === "conflict" && o.report_count > 1 && <span className="badge badge-blue">Reported by {o.report_count}</span>}

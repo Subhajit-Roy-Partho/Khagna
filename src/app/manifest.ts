@@ -12,7 +12,16 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     background_color: "#f7f8fa",
     theme_color: "#059669",
+    lang: "en-US",
+    dir: "ltr",
     categories: ["finance", "shopping", "utilities"],
+    // richer install dialog on Android / desktop Chrome
+    screenshots: [
+      { src: "/screenshots/home.png", sizes: "824x1784", type: "image/png", form_factor: "narrow", label: "Compare prices and pick the right card" },
+      { src: "/screenshots/cards.png", sizes: "824x1784", type: "image/png", form_factor: "narrow", label: "Card finder for any store or category" },
+      { src: "/screenshots/wallet.png", sizes: "824x1784", type: "image/png", form_factor: "narrow", label: "Your wallet, offers and sign-up bonuses" },
+      { src: "/screenshots/desktop-cards.png", sizes: "1280x800", type: "image/png", form_factor: "wide", label: "Card finder on desktop" },
+    ],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

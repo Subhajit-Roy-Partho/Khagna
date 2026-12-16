@@ -52,14 +52,14 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
       </div>
 
       {b ? (
-        <div className="mt-2 grid gap-3">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3">
           <div className="min-w-0">
             {b.reward && <p className="text-lg font-semibold tracking-tight text-ink">{b.reward}</p>}
             {b.text && <p className="break-words text-sm text-ink-soft">{b.text}</p>}
           </div>
           <BonusProgress bonus={b} />
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-            {b.target > 0 && (
+            {b.target > 0 && b.status === "active" && (
               <div><dt className="eyebrow">Spend to go</dt><dd className="tnum font-medium text-ink">{usd(b.remaining)}</dd></div>
             )}
             {b.perDayNeeded !== null && (
@@ -92,7 +92,7 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
         </div>
       ) : (
         offer && (
-          <div className="mt-2 grid gap-3">
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3">
             <CatalogBonusText c={offer} />
             <div>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setTrackOpen(true)}>Track this bonus</button>
@@ -153,7 +153,7 @@ function TrackSheet({ card, offer, onClose, reload, notify }: { card: WalletCard
         </div>
       }
     >
-      <form id="track-bonus-form" onSubmit={submit} className="grid gap-3">
+      <form id="track-bonus-form" onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <CatalogBonusText c={offer} />
         <Field label="Card opened on" hint={days > 0 ? `The ${days}-day window starts on this date.` : undefined}>
           <input type="date" className="input" value={opened} onChange={(e) => setOpened(e.target.value)} required />
@@ -221,7 +221,7 @@ function BonusEditSheet({ card, onClose, reload, notify }: { card: WalletCard; o
         </div>
       }
     >
-      <form id="bonus-edit-form" onSubmit={submit} className="grid gap-3">
+      <form id="bonus-edit-form" onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <Field label="Offer text">
           <input className="input" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} placeholder="Earn 60,000 points after $4,000 in 3 months" autoComplete="off" />
         </Field>

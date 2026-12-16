@@ -56,7 +56,7 @@ export default function OfferForm({
   return (
     <form
       id={formId}
-      className="grid gap-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
@@ -97,7 +97,7 @@ export default function OfferForm({
       <Field label="Expires on (optional)">
         <input type="date" className="input" value={expires} onChange={(e) => setExpires(e.target.value)} />
       </Field>
-      <div className="grid gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm">
           <input type="checkbox" checked={needsAct} onChange={(e) => setNeedsAct(e.target.checked)} className="h-4 w-4 shrink-0 accent-emerald-600" />
           <span className="font-medium text-ink">Needs activation before it counts</span>

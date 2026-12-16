@@ -63,12 +63,12 @@ export default function InsightsPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="section-title">Insights</h2>
         <div className="flex items-center gap-1">
-          <button type="button" className="btn btn-ghost btn-sm !px-2" aria-label="Previous month" onClick={() => valid && setMonth(shiftMonth(month, -1))}><ChevronLeft size={18} aria-hidden /></button>
+          <button type="button" className="btn btn-ghost btn-sm min-h-[44px] min-w-[44px] !px-2" aria-label="Previous month" onClick={() => valid && setMonth(shiftMonth(month, -1))}><ChevronLeft size={18} aria-hidden /></button>
           <div>
             <label className="sr-only" htmlFor="insights-month">Month</label>
             <input id="insights-month" type="month" className="input" value={month} onChange={(e) => setMonth(e.target.value)} />
           </div>
-          <button type="button" className="btn btn-ghost btn-sm !px-2" aria-label="Next month" onClick={() => valid && setMonth(shiftMonth(month, 1))}><ChevronRight size={18} aria-hidden /></button>
+          <button type="button" className="btn btn-ghost btn-sm min-h-[44px] min-w-[44px] !px-2" aria-label="Next month" onClick={() => valid && setMonth(shiftMonth(month, 1))}><ChevronRight size={18} aria-hidden /></button>
         </div>
       </div>
 
@@ -76,7 +76,7 @@ export default function InsightsPanel() {
 
       {loading && (
         <div className="space-y-3" aria-busy="true" aria-label="Loading insights">
-          <div className="grid gap-3 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
           <div className="skeleton h-40 rounded-xl" />
         </div>
       )}
@@ -95,7 +95,7 @@ export default function InsightsPanel() {
 
       {d && (d.total_spend > 0 || d.by_category.length > 0) && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
             <div className="surface surface-pad">
               <p className="eyebrow">Total spend</p>
               <p className="tnum mt-1 text-2xl font-semibold">{usd.format(d.total_spend)}</p>

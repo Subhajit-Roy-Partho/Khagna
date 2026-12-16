@@ -7,7 +7,7 @@ export default function AuditTab() {
   const { data, error, loading, reload } = useLoad(() => api<{ entries: AuditRow[] }>("/api/admin/audit?limit=100").then((r) => r.entries));
   const rows = data ?? [];
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="section-title">Audit log</h2>

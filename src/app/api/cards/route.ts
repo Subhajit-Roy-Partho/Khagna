@@ -42,11 +42,14 @@ export async function GET(req: NextRequest) {
       const bestRate = match.reduce((m, b) => Math.max(m, Number(b.reward_rate) || 0), 0);
       // score = best matching rate*10 + rating - annual_fee/1000
       const score = (match.length ? bestRate * 10 : -100) + Number(c.rating || 0) - Number(c.annual_fee || 0) / 1000;
-      return { card: c, benefits: rel, matched: match, bestRate, score };
+      // `matched` only differs from `benefits` when a filter is applied: omit it otherwise (halves the payload)
+      const filtered = !!(category || place || q);
+      return { card: c, benefits: rel, ...(filtered ? { matched: match } : {}), bestRate, score };
     });
 
     scored.sort((a, b) => b.score - a.score);
-    return NextResponse.json({ ok: true, results: scored });
+    // Public, rarely-changing catalog: let the CDN and browsers reuse it briefly and revalidate in the background.
+    return NextResponse.json({ ok: true, results: scored }, { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=3600" } });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });

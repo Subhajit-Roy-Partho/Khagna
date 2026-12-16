@@ -37,7 +37,7 @@ export default function BonusProgress({ bonus: b, label = "Sign-up bonus progres
   const dl = b.status === "active" ? daysLeftText(b) : "";
   const pace = paceText(b);
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
       <div
         role="progressbar"
         aria-label={label}

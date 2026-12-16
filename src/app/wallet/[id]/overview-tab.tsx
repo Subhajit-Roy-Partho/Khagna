@@ -101,21 +101,21 @@ export default function OverviewTab({
   ];
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <section className="surface surface-pad grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
         {c?.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- catalog images come from arbitrary hosts
           <img src={c.image_url} alt={`${card.display_name} card art`} className="aspect-[1.586] w-full max-w-[260px] rounded-xl border border-line object-cover sm:w-56" />
         ) : (
-          <div className="grid aspect-[1.586] w-full max-w-[260px] place-items-center rounded-xl border border-line bg-gradient-to-br from-slate-800 to-slate-600 text-white sm:w-56" role="img" aria-label="Card art placeholder">
-            <div className="grid justify-items-center gap-1 px-3 text-center">
+          <div className="grid grid-cols-[minmax(0,1fr)] aspect-[1.586] w-full max-w-[260px] place-items-center rounded-xl border border-line bg-gradient-to-br from-slate-800 to-slate-600 text-white sm:w-56" role="img" aria-label="Card art placeholder">
+            <div className="grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1 px-3 text-center">
               <CreditCard size={28} aria-hidden />
               <span className="text-sm font-semibold">{card.display_name}</span>
               {card.last4 && <span className="tnum text-xs opacity-80">•••• {card.last4}</span>}
             </div>
           </div>
         )}
-        <div className="grid min-w-0 gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
             {facts.map(([k, v]) => (
               <div key={k} className="min-w-0">
@@ -141,7 +141,7 @@ export default function OverviewTab({
       <BonusSection card={card} reload={reload} notify={notify} />
 
       {slots.length > 0 && (
-        <section aria-labelledby="choices-h" className="grid gap-3">
+        <section aria-labelledby="choices-h" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <h2 id="choices-h" className="section-title">Categories you choose</h2>
           {slots.map((s) => (
             <ChoiceEditor
@@ -157,7 +157,7 @@ export default function OverviewTab({
         </section>
       )}
 
-      <section aria-labelledby="benefits-h" className="grid gap-3">
+      <section aria-labelledby="benefits-h" className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id="benefits-h" className="section-title">Rewards and benefits</h2>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAddOpen(true)}>
@@ -203,7 +203,7 @@ export default function OverviewTab({
                           <button
                             type="button"
                             aria-label={`Remove ${r.where} benefit`}
-                            className="grid h-11 w-11 place-items-center rounded-xl text-ink-mute hover:bg-red-50 hover:text-red-700"
+                            className="grid grid-cols-[minmax(0,1fr)] h-11 w-11 place-items-center rounded-xl text-ink-mute hover:bg-red-50 hover:text-red-700"
                             onClick={() => { setDelError(""); setDel(ub); }}
                           >
                             <Trash2 size={16} aria-hidden />

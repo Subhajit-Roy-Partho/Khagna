@@ -62,7 +62,7 @@ export default function AuthButton() {
         aria-haspopup="menu"
         aria-expanded={open}
         title={u.name || u.email || "Account"}
-        className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition ${open ? "border-brand-line bg-brand-soft" : "border-line bg-white hover:border-line-strong"}`}
+        className={`flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 transition ${open ? "border-brand-line bg-brand-soft" : "border-line bg-white hover:border-line-strong"}`}
       >
         {avatar("h-7 w-7")}
         <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline">{u.name || u.email}</span>

@@ -60,7 +60,7 @@ export default function CrawlTab() {
   const runs = data ?? [];
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="surface surface-pad flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="section-title">Run crawl now</h2>

@@ -50,7 +50,7 @@ export default function BenefitForm({
   const set = <K extends keyof BenefitDraft>(k: K, v: BenefitDraft[K]) => onChange({ ...value, [k]: v });
   const rateErr = validateBenefit(value);
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Category">
           <select className="input" value={value.category} onChange={(e) => set("category", e.target.value)}>
@@ -134,7 +134,7 @@ export function BenefitSheet({
         </div>
       }
     >
-      <form id="benefit-sheet-form" onSubmit={submit} className="grid gap-3">
+      <form id="benefit-sheet-form" onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <BenefitForm value={draft} onChange={setDraft} idPrefix="sheet-ben" />
         {error && <p role="alert" className="notice notice-error">{error}</p>}
       </form>

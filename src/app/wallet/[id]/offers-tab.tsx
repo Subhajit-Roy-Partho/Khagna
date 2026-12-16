@@ -58,8 +58,10 @@ export default function OffersTab({
   const sorted = useMemo(() => {
     const list = [...(offers ?? [])];
     // open offers first (soonest expiry first, no expiry last), used ones at the bottom
+    const today = todayISO();
+    const group = (o: UserOffer) => (o.used ? 2 : o.expires_on && o.expires_on < today ? 1 : 0);
     return list.sort((a, b) => {
-      if (a.used !== b.used) return a.used - b.used;
+      if (group(a) !== group(b)) return group(a) - group(b);
       if (a.expires_on && b.expires_on) return a.expires_on.localeCompare(b.expires_on);
       if (a.expires_on) return -1;
       if (b.expires_on) return 1;
@@ -123,7 +125,7 @@ export default function OffersTab({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="section-title">Offers, credits and perks</h2>
@@ -144,7 +146,7 @@ export default function OffersTab({
       )}
 
       {offers === null && !loadError ? (
-        <div className="grid gap-2" aria-busy="true">{[0, 1, 2].map((i) => (<div key={i} className="skeleton h-20" />))}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-busy="true">{[0, 1, 2].map((i) => (<div key={i} className="skeleton h-20" />))}</div>
       ) : offers && offers.length === 0 ? (
         <div className="surface surface-pad flex flex-col items-center text-center">
           <span className="icon-tile h-11 w-11" aria-hidden><Gift size={20} /></span>
@@ -152,7 +154,7 @@ export default function OffersTab({
           <p className="page-sub max-w-xs">Track statement credits, merchant offers and perks so you use them before they expire.</p>
         </div>
       ) : (
-        <ul className="grid gap-2.5">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
           {sorted.map((o) => {
             const kind = OFFER_KINDS.find((k) => k.id === o.kind)?.label ?? o.kind;
             const cadence = CADENCES.find((c) => c.id === o.cadence)?.label ?? o.cadence;

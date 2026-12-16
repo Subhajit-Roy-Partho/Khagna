@@ -60,24 +60,26 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
   const ucIds = ucs.map((u) => u.id);
   const ph = (n: number) => Array(n).fill("?").join(",");
 
-  const cards = catalogIds.length
-    ? asRows<CardRow>(await db.execute({ sql: `SELECT * FROM cards WHERE id IN (${ph(catalogIds.length)})`, args: catalogIds }))
-    : [];
-  const bens = catalogIds.length
-    ? asRows<BenefitRow>(await db.execute({ sql: `SELECT * FROM card_benefits WHERE card_id IN (${ph(catalogIds.length)}) ORDER BY reward_rate DESC`, args: catalogIds }))
-    : [];
-  const ubens = asRows<UserBenefit>(await db.execute({ sql: `SELECT * FROM user_card_benefits WHERE user_card_id IN (${ph(ucIds.length)}) ORDER BY reward_rate DESC`, args: ucIds }));
-  const offers = asRows<{ user_card_id: number; n: number }>(
-    await db.execute({ sql: `SELECT user_card_id, COUNT(*) n FROM user_card_offers WHERE user_card_id IN (${ph(ucIds.length)}) AND ${OPEN_OFFER_SQL} GROUP BY user_card_id`, args: ucIds })
-  );
-
-  // purchases since opening, used for sign-up bonus progress when the holder gives no manual figure
-  const spentRows = asRows<{ user_card_id: number; s: number }>(
-    await db.execute({
-      sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) GROUP BY t.user_card_id",
-      args: [email],
-    })
-  );
+  // independent reads run in parallel: one network round trip instead of five
+  const [cards, bens, ubens, offers, spentRows] = await Promise.all([
+    catalogIds.length
+      ? db.execute({ sql: `SELECT * FROM cards WHERE id IN (${ph(catalogIds.length)})`, args: catalogIds }).then((r) => asRows<CardRow>(r))
+      : Promise.resolve([] as CardRow[]),
+    catalogIds.length
+      ? db.execute({ sql: `SELECT * FROM card_benefits WHERE card_id IN (${ph(catalogIds.length)}) ORDER BY reward_rate DESC`, args: catalogIds }).then((r) => asRows<BenefitRow>(r))
+      : Promise.resolve([] as BenefitRow[]),
+    db.execute({ sql: `SELECT * FROM user_card_benefits WHERE user_card_id IN (${ph(ucIds.length)}) ORDER BY reward_rate DESC`, args: ucIds }).then((r) => asRows<UserBenefit>(r)),
+    db
+      .execute({ sql: `SELECT user_card_id, COUNT(*) n FROM user_card_offers WHERE user_card_id IN (${ph(ucIds.length)}) AND ${OPEN_OFFER_SQL} GROUP BY user_card_id`, args: ucIds })
+      .then((r) => asRows<{ user_card_id: number; n: number }>(r)),
+    // purchases since opening, used for sign-up bonus progress when the holder gives no manual figure
+    db
+      .execute({
+        sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) GROUP BY t.user_card_id",
+        args: [email],
+      })
+      .then((r) => asRows<{ user_card_id: number; s: number }>(r)),
+  ]);
 
   return ucs.map((u) => {
     const card = cards.find((c) => Number(c.id) === u.card_id) ?? null;

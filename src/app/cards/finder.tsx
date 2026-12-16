@@ -207,12 +207,12 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
 
           <div>
             <label htmlFor="spend" className="field-label">3 · Typical monthly spend here</label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-[calc(0.375rem+1.25rem)] -translate-y-1/2 text-sm text-ink-mute">$</span>
+            <div className="relative mt-1.5">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-mute">$</span>
               <input
                 id="spend" type="number" inputMode="numeric" min={0} step={50}
                 value={spend} onChange={(e) => setSpend(Math.max(0, Number(e.target.value) || 0))}
-                className="input tnum pl-7"
+                className="input tnum !mt-0 pl-7"
               />
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -368,8 +368,8 @@ function StorePicker({ merchant, onPick }: { merchant: Merchant; onPick: (m: Mer
   return (
     <div ref={boxRef} className="relative">
       <label htmlFor="store-search" className="field-label">Search a store or merchant</label>
-      <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-3 top-[calc(0.375rem+1.25rem)] -translate-y-1/2 text-ink-mute" aria-hidden />
+      <div className="relative mt-1.5">
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-mute" aria-hidden />
         <input
           id="store-search" role="combobox" aria-expanded={open && results.length > 0} aria-controls="store-results" aria-autocomplete="list"
           autoComplete="off" enterKeyHint="search" value={q} placeholder={`e.g. Costco, Fry's, Delta, Starbucks`}
@@ -381,10 +381,10 @@ function StorePicker({ merchant, onPick }: { merchant: Merchant; onPick: (m: Mer
             else if (e.key === "Enter" && results[active]) { e.preventDefault(); choose(results[active]); }
             else if (e.key === "Escape") setOpen(false);
           }}
-          className="input pl-9"
+          className="input !mt-0 pl-9"
         />
         {q && (
-          <button aria-label="Clear search" onClick={() => { setQ(""); setOpen(false); }} className="absolute right-1.5 top-[calc(0.375rem+1.25rem)] grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-mute hover:bg-canvas">
+          <button aria-label="Clear search" onClick={() => { setQ(""); setOpen(false); }} className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-ink-mute hover:bg-canvas">
             <X size={15} aria-hidden />
           </button>
         )}
@@ -476,8 +476,8 @@ function SignupBlock({ card, wallet, detailed }: { card: CardRow; wallet?: Walle
     <div className="grid gap-1">
       <p className="flex flex-wrap items-center gap-1.5">
         <span className="badge badge-amber"><Gift size={11} aria-hidden /> Sign-up bonus</span>
-        {!detailed && <span className="min-w-0 truncate text-[12.5px] text-ink-soft">{card.signup_text}</span>}
       </p>
+      {!detailed && <p className="line-clamp-2 break-words text-[12.5px] text-ink-soft">{card.signup_text}</p>}
       {detailed && (
         <>
           <p className="text-sm text-ink">{card.signup_text}{card.signup_text && !/[.!?]$/.test(card.signup_text) ? "." : ""}{card.signup_checked ? ` Checked ${fmtDate(card.signup_checked)}.` : ""} Verify on the issuer page.</p>

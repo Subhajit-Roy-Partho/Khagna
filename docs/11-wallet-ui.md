@@ -37,3 +37,13 @@ this page describes the screens, the components and how holder types, fee overri
 **Custom cards and benefits.** A card that is not in the catalog is added with its own name, bank, fee and rewards. On any card, **Add custom benefit** records things the catalog does not know, such as a PayPal card's 5% on groceries; custom and pick rows can be deleted individually.
 
 **Privacy.** Only the last 4 digits are accepted; the server also rejects text that looks like a full card number. Export your data or delete all of it from the bottom of `/wallet`.
+
+## Sign-up bonuses, community offers and import
+
+- **Finder** (`src/app/cards/finder.tsx`): catalog cards with an active sign-up offer (`hasActiveSignup`) get an amber "Sign-up bonus" badge, a highlighted row, a "Sign-up bonus" filter chip and, when expanded, the full sentence with the checked date and the offer source link. Owned cards show the tracked progress bar instead. Ranking is unchanged and missing data stays hidden.
+- **Wallet list**: tiles show `BonusProgress` ("$300 of $500 · 9 days left", amber when 14 days or fewer are left, Done and Expired states). The summary strip has a "Bonuses in progress" tile (count and total spend to go).
+- **Card page, Overview tab** (`bonus-section.tsx`): tracked bonus with progress, remaining spend, per day and per month pace, deadline, edit sheet (manual spent or "use transactions instead", "Mark as received") and "Track this bonus" from the catalog offer (asks for the opened-on date, deadline = opened on + `signup_days`). `AddCardSheet` has an optional collapsed bonus section.
+- **`/cards/[id]`** shows the catalog offer with source and checked date ("Offer ended" when expired).
+- **Offers tab**: merchant, "Needs activation" and "Activated" badges, prominent expiry (red expired, amber within 7 days), "Mark activated", a share-with-community checkbox (catalog cards only) and `CommunityOffers` with "Add to my offers" prefilling the sheet.
+- **Import**: `ImportSheet` opens from the Import button on `/wallet` and the list reloads when it finishes.
+- **Layout rule**: grids that hold truncated text use `grid-cols-[minmax(0,1fr)]` so one long name cannot widen the page on a phone. Touch targets are 44px under `pointer: coarse` (including the Leaflet zoom buttons).
