@@ -102,6 +102,10 @@ export type Txn = {
   source: "manual" | "csv" | "plaid";
   external_id: string;
   created_at: string;
+  /** 1 = ignored in analysis (docs/23) */
+  excluded?: number;
+  /** 1 = the user confirmed the category */
+  reviewed?: number;
 };
 
 /** What GET /api/wallet returns for each owned card. */

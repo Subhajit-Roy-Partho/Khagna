@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/require-user";
 import { listWalletCards } from "@/lib/wallet-server";
 import { errorResponse } from "@/lib/wallet-validate";
 import { buildWalletExportDoc, dumpWalletYaml } from "@/lib/wallet-import";
+import { listLabels } from "@/lib/txn-labels-store";
+import { listRules } from "@/lib/txn-rules-store";
+import { MAX_TXNS_PER_USER } from "@/lib/txn-store";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +41,18 @@ export async function GET(req: NextRequest) {
     const ids = cards.map((c) => c.id);
     const ph = ids.map(() => "?").join(",") || "NULL";
     const offers = ids.length ? (await db.execute({ sql: `SELECT * FROM user_card_offers WHERE user_card_id IN (${ph})`, args: ids })).rows : [];
-    const txns = (await db.execute({ sql: "SELECT * FROM card_transactions WHERE user_email=? ORDER BY posted_on DESC", args: [email] })).rows;
-    return new Response(JSON.stringify({ exported_at: new Date().toISOString(), cards, offers, transactions: txns }, null, 2), {
+    // same ceiling as the per-user storage limit (50,000 rows); each row carries its label names (docs/23)
+    const txnRows = (await db.execute({ sql: "SELECT * FROM card_transactions WHERE user_email=? ORDER BY posted_on DESC, id DESC LIMIT ?", args: [email, MAX_TXNS_PER_USER] })).rows as unknown as Record<string, unknown>[];
+    const linkRows = (await db.execute({
+      sql: "SELECT k.txn_id, b.name FROM txn_label_links k JOIN txn_labels b ON b.id=k.label_id WHERE b.user_email=? ORDER BY b.name COLLATE NOCASE",
+      args: [email],
+    })).rows as unknown as { txn_id: number; name: string }[];
+    const byTxn = new Map<number, string[]>();
+    for (const l of linkRows) { const a = byTxn.get(Number(l.txn_id)) ?? []; a.push(String(l.name)); byTxn.set(Number(l.txn_id), a); }
+    const txns = txnRows.map((t) => ({ ...t, labels: byTxn.get(Number(t.id)) ?? [] }));
+    const labels = await listLabels(email);
+    const rules = await listRules(email);
+    return new Response(JSON.stringify({ exported_at: new Date().toISOString(), cards, offers, transactions: txns, labels, rules }, null, 2), {
       headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="khagna-wallet-${stamp}.json"` },
     });
   } catch (e) {

@@ -69,6 +69,16 @@ Card + one row per perk: `category` (grocery/dining/travel/fuel/…),
 - `user_cards.bonus_deadline_assumed` (0/1): the server filled `bonus_deadline` with a guess (docs/18).
 - DDL lives in `EXTRAS_SCHEMA` in `src/lib/db.ts`; it is part of the CREATE schema and also re-run by `migrate()` (all `IF NOT EXISTS`).
 
+### Transactions v2 (docs/23)
+- `card_transactions` gained `excluded` (1 = ignored by the analysis) and `reviewed` (1 = the user confirmed the category; the review
+  queue is `reviewed=0 AND category='other'`). Both `INTEGER DEFAULT 0`, added by `migrate()` on older databases.
+- `txn_labels (id, user_email, name<=40, color, created_at, UNIQUE(user_email, name COLLATE NOCASE))`, at most 50 per user.
+- `txn_label_links (txn_id, label_id, PRIMARY KEY(txn_id, label_id))`, index on `label_id`. No foreign keys: code deletes links with their
+  transaction or label (card delete, wallet delete, bulk delete, admin user delete).
+- `txn_rules (id, user_email, pattern<=80, match contains|exact, set_category, set_labels JSON [label ids], set_excluded, priority, created_at)`,
+  at most 200 per user. Label ids that no longer exist are dropped when rules are read.
+- DDL lives in `TXN_SCHEMA` in `src/lib/db.ts` (CREATE schema and `migrate()`, all `IF NOT EXISTS`); index `idx_txn_user_review` is created by `migrate()`.
+
 ### corrections
 `price_id, item_id, store_id, old_price, new_price, comment, status(pending/…)`.
 Written by `POST /api/prices` when a fresh scrape blocks a direct overwrite.

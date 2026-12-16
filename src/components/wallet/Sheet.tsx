@@ -44,6 +44,9 @@ export default function Sheet({
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
+    // a step change can unmount the focused control; keep focus inside so Esc and Tab keep working
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
   }, [scrollKey]);
 
   // scroll lock + focus handling

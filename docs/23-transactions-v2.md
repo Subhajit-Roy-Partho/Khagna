@@ -71,3 +71,81 @@ Each insight list is capped (≤ 50 rows) and every figure shows how it is deriv
 ## Privacy and safety
 
 Only normalised rows are stored (date, merchant text, amount, category, note, labels). No account numbers beyond the last four digits used to route rows, never full card numbers, never credentials. 50,000-row cap per user stays. Everything is scoped by email; label/rule/transaction ids from the URL are always verified to belong to the caller. Account deletion (docs/20) must delete labels, links and rules too. Export is a user right: `GET /api/wallet/export` includes transactions, labels and rules.
+
+## UI implementation notes (added with the UI)
+
+- Routes: `/wallet/transactions` and `/wallet/analysis`; components in `src/components/transactions/` (see docs/11 for the list). Wallet home links to both; the per-card Transactions tab links to `/wallet/transactions?card=<id>&range=all`.
+- Parsing stays in the browser (`parse-upload.ts` wraps `txn-csv`, `txn-ofx`, `txn-qif`, js-yaml/JSON); only normalised `ImportRow`s are posted, in chunks of 500 (dry run: 1000).
+- The "apply to N similar" count in the edit sheet is an estimate (search on the normalised merchant text); the authoritative number is `updated_similar` in the PATCH response (`apply_similar` + `create_rule`).
+- The list never holds more than the pages the user loaded; totals come from the server (`total`, `sum`).
+- Charts follow the dataviz guidance: categorical hues in fixed order (never cycled; the 7th series is gray Other), values printed on every bar, 2 px surface gap between stacked segments, rounded data ends anchored to the baseline, tap/hover/focus readout, table view for accessibility and for the low-contrast hues.
+
+
+## Implementation notes (backend, 2026-12-16)
+
+Only deviations from, and additions to, the contract above. Code: `src/lib/txn-*.ts`, routes under `src/app/api/wallet/{transactions,labels,rules,analysis}`.
+
+**Agent scopes.** Routes call plain `requireUser()`; the `wallet:read` / `wallet:write` scopes and "delete as an agent is queued as a proposal"
+(docs/21) are added after the agent-access merge.
+
+**Rules.** Evaluated in `priority DESC, id ASC` order. `category` = the first matching rule that *sets* one (a matching rule with only labels does not
+block a later rule's category), `excluded` = 1 when any matching rule sets it (rules never un-exclude), `labels` = union of all matches. A pattern
+is normalised with `normalizeDescription`; a pattern that normalises to nothing (digits only, noise only) is rejected (400) because it would match
+everything. At import an explicit row category other than `other` beats a rule's category (rule labels/exclusion still apply); a rule beats auto-detection.
+`POST /api/wallet/rules/apply` only touches `reviewed=0` rows, never marks them reviewed, replaces the stored category with the rule's, and is capped at
+20,000 rows per call (`truncated:true`, run again). `set_labels` in a rule body accepts label ids (must be the caller's, else 404) and/or names (created).
+
+**Import** (`POST /api/wallet/transactions/import`). Strict validation first (400 with `Row N: ...`), then routing. `card` matches: `1234` / `xxxx1234` last 4
+(exactly one card), else nickname, else display name, case-insensitive. Zero or several matches => `unmatched` (reason says which); such rows use
+`default_card_id` when given. Dedupe hash is the docs/10 hash; the n-th-occurrence counter runs per card, so single-card hashes equal the per-card
+route's and both paths skip each other's rows. A repeated `external_id` inside one request is kept once. Over 50,000 stored rows => 413 and nothing is stored.
+Response: `{ok, dry_run, total, added, skipped, unmatched_count, unmatched:[{row,merchant,card,reason}] (<=200), by_card:[{user_card_id,name,added}], rules_applied,
+labels_created:[names that are/would be new], preview:[{row,posted_on,merchant,amount,user_card_id,card_name,category,excluded,labels,duplicate,rule_ids}] (first 20)}`.
+Dry run writes nothing, not even labels. Real run: labels created first (idempotent), then one atomic `db.batch` for rows and links.
+
+**PATCH one** (`/api/wallet/transactions/[txnId]`). Additions: body may carry `reviewed` (0/1, e.g. to confirm `other`), `apply_similar` (copy category/excluded/labels
+to every other row with the same normalised merchant as the row after this edit, setting `reviewed=1` when a category is copied) and `create_rule` (stores an *exact* rule
+for the normalised merchant from the category/excluded/labels in the body; an existing exact rule with that pattern is updated instead). Both need at least one of
+category/excluded/labels in the same request. Response: `{ok, transaction: TxnView, similar: n, similar_ids: number[] (<=500), updated_similar?: n, rule_id?: id}`.
+`reviewed=1` is set only when the category *changes* (or `reviewed` is sent), not on every edit. Unknown body fields are ignored. Also added `GET` and `DELETE` on the same path.
+`merchant_id` is recomputed from the merchant text and kept only when the matched merchant agrees with the category.
+
+**List** (`GET /api/wallet/transactions`). `excluded` defaults to `all`. Extra `dir=asc|desc`. `label` = id, name (case-insensitive) or `none`; an unknown or foreign
+label/card id => 404. `TxnView` = `{id, user_card_id, card_name, last4, posted_on, merchant, amount, category, merchant_id, note, source, external_id, created_at, excluded 0|1, reviewed 0|1, labels:[{id,name,color}]}`;
+response also `{total, sum (signed net of the whole filter, cents), page, pageSize}`. The per-card `GET /api/wallet/[id]/transactions` rows gained `excluded` and `reviewed`.
+
+**Bulk.** Any id that is not the caller's => 404 for the whole request and nothing changes. `delete:true` cannot be combined with other actions. Setting a category marks rows reviewed.
+Response `{ok, updated, deleted}`. Label names resolve case-insensitively (Unicode-aware); unknown names in `add_labels` are created, unknown names in `remove_labels` are ignored.
+
+**Labels.** `GET` returns `{labels:[{id,name,color,count,created_at}]}` (`count` = transactions using it). Name: trimmed, whitespace collapsed, 1-40 chars, no control characters; duplicate (case-insensitive) => 409; 50 per user.
+`color`: empty, `#rgb`/`#rrggbb` or a short palette word (`[a-z][a-z0-9-]{0,19}`).
+
+**Export.** `GET /api/wallet/transactions/export?format=csv` streams the CSV in pages of 2,000 rows (UTF-8 BOM, CRLF); only the text columns are guarded (`' ` prefix for `= + - @ TAB CR`), so a refund stays `-12.30`.
+`GET /api/wallet/export?format=json` adds `labels`, `rules` and, per transaction, `labels` (names), `excluded`, `reviewed`; transactions are limited to the 50,000-row storage cap.
+
+**Analysis** (`GET /api/wallet/analysis?from&to&card&label&excluded=0|all`). Deviation: the numbers are computed in JS (`txn-analysis.ts`, pure) over at most 20,000 rows loaded with one indexed query
+(newest first), not as SQL aggregates, because rewards, recurring and anomaly detection need row level data and the engine. When the range holds more rows the response says so:
+`rows_analysed`, `rows_in_range`, `truncated:true` (everything is then computed on the most recent 20,000 rows). 20,000 rows analyse in about 0.2-0.4 s locally.
+Range: default = the current month and the 11 before it, up to today; `to` without `from` => 12 calendar months ending at `to`; at most 24 months (400 otherwise); `excluded=1` is not allowed.
+Shape (the UI types come from `src/lib/txn-analysis.ts`, type `Analysis`):
+`range{from,to,months}`, `rows_analysed`, `rows_in_range`, `truncated`, `totals{spend,refunds,net,txn_count,purchase_count,avg_per_month,est_rewards,realised_rate,missed,potential}`,
+`monthly[{month,spend,rewards_est}]` (continuous, zero filled), `monthly_by_category{categories[],months[{month,spend:{cat:amount}}]}` (top 6 categories except `other`, plus one `other` bucket that also takes every remaining category),
+`by_category|by_card|by_label[{key,name,spend,count,pct}]` (keys: category id, user_card_id, label id; unlabelled spend is `key:"none"`, `name:"No label"`; a purchase with several labels counts once per label),
+`top_merchants[{merchant (normalised), name (latest raw text), spend,count,avg,last}]` (15), `recurring[{merchant,name,cadence,cadence_days,avg_amount,count,last,next_expected,annual_cost,confidence}]`,
+`cap_usage[{user_card_id,card,benefit_id,category,merchant_place,rate,reward_type,cap_text,per,window_start,window_end,cap,used,remaining,pct,text}]`,
+`weekday[{weekday 0=Sunday,name,spend,count}]`, `size_buckets[{key,label,count,spend}]` (<10, 10-50, 50-200, >=200; lower bound inclusive), `anomalies[{kind:"large"|"duplicate",txn_id,posted_on,merchant,amount,user_card_id,detail,median?,other_txn_id?}]`,
+`fees_vs_rewards[{user_card_id,card,annual_fee,rewards_in_range,rewards_annual,credits_used_annual,ratio,verdict}]`, `missed_top[...]` (15 largest missed rewards, same fields as docs/10 insights), `review_queue` (count over all time, unaffected by filters).
+Definitions: *spend* = amounts > 0, *refunds* = sum of |amounts < 0|, *net* = spend - refunds, `missed` = sum over every purchase where the best ACTIVE card pays at least $0.25 more (docs/10), `realised_rate` = est_rewards / spend.
+*Recurring*: >= 3 charges (one per day) of one normalised merchant within an amount cluster (all within 110 % of the cluster's smallest charge) whose median gap is within +-20 % of 7/14/30/90/365 days;
+at least 80 % of the gaps must be 1, 2 or 3 cadences long (a skipped charge is tolerated) and at least two gaps exactly one cadence. `annual_cost` = avg x 365 / cadence days.
+*Anomalies*: `large` = purchase >= $100 and >= 3x the merchant's median (merchant needs >= 3 charges); `duplicate` = same card, same normalised merchant and same amount within 3 days (reported on the later row).
+*Cap usage*: for each ACTIVE card, each benefit with a parseable cap (`annualCap`, not a rotating/top-category offer): spend in the CURRENT calendar month / quarter / year (up to today, excluded rows ignored, independent of the range and of the card/label filters) for which that benefit was the best benefit of the purchase; "billing cycle" is approximated by the calendar month.
+*fees_vs_rewards*: cards with an effective fee > 0; rewards and used credits (offers with `used=1`, `used_on` inside the range or empty) annualised by 365 / days in range.
+
+**Cleanup.** Deleting a card, one transaction, all of a card's transactions, a wallet (`DELETE /api/wallet`) or a user (admin delete) also removes the label links; wallet and user deletion also remove labels and rules.
+
+**File parsers** (`txn-ofx.ts`, `txn-qif.ts`, client-safe, return `{ok, error?, rows: ImportRow[], skipped, reasons, ...}`): OFX takes the calendar date stated in `DTPOSTED` (time zone ignored), `NAME` (else `MEMO`) as merchant and `MEMO` as note,
+`FITID` as `external_id`, last 4 of `ACCTID` as `card`; signs are negated (money out is negative in OFX) unless the file's debit-typed lines are mostly positive (`sign: "auto"|"flip"|"keep"`). QIF `T` is negated by default; ambiguous `a/b/yy` dates are
+read month-first unless a component > 12 shows day-first (`dateOrder`). Both cap rows at 50,000 and the file at 5 MB; the OFX tokenizer is linear (no backtracking regexes, no DOM parser, no eval).
+
+**Tests** (not in the repo, in `~/Documents/tmp/khagna/`): `txn_unit.ts` (207 checks), `txn_it.py` (365 checks against a local server and a private SQLite copy), `txn_admin_unit.ts`.

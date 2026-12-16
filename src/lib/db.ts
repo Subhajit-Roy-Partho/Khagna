@@ -121,6 +121,37 @@ export const AGENT_SCHEMA: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_agent_prop_user ON agent_proposals(user_email, status)",
 ];
 
+// ---------- Transactions v2: labels, label links, rules (docs/23) ----------
+// Separate statements so the same list runs in the CREATE schema and in migrate().
+export const TXN_SCHEMA: string[] = [
+  `CREATE TABLE IF NOT EXISTS txn_labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_email, name COLLATE NOCASE)
+  )`,
+  `CREATE TABLE IF NOT EXISTS txn_label_links (
+    txn_id INTEGER NOT NULL,
+    label_id INTEGER NOT NULL,
+    PRIMARY KEY (txn_id, label_id)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_txn_label_links_label ON txn_label_links(label_id)",
+  `CREATE TABLE IF NOT EXISTS txn_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    pattern TEXT NOT NULL,
+    match TEXT DEFAULT 'contains',
+    set_category TEXT DEFAULT '',
+    set_labels TEXT DEFAULT '[]',
+    set_excluded INTEGER DEFAULT 0,
+    priority INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_txn_rules_user ON txn_rules(user_email)",
+];
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS stores (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -334,7 +365,9 @@ CREATE TABLE IF NOT EXISTS card_transactions (
   note TEXT DEFAULT '',
   source TEXT DEFAULT 'manual',
   external_id TEXT DEFAULT '',
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now')),
+  excluded INTEGER DEFAULT 0,
+  reviewed INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_txn_user_date ON card_transactions(user_email, posted_on);
 CREATE INDEX IF NOT EXISTS idx_txn_card ON card_transactions(user_card_id);
@@ -349,6 +382,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 ${EXTRAS_SCHEMA.join(";\n")};
 ${AGENT_SCHEMA.join(";\n")};
+${TXN_SCHEMA.join(";\n")};
 `;
 
 // Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
@@ -455,6 +489,13 @@ export async function migrate() {
   // suggestions.via_agent (docs/21): the token name when a suggestion came from an agent
   const scols = new Set((await db.execute("PRAGMA table_info(suggestions)")).rows.map((r) => String((r as unknown as Record<string, unknown>).name)));
   if (!scols.has("via_agent")) await db.execute("ALTER TABLE suggestions ADD COLUMN via_agent TEXT DEFAULT ''");
+  // Transactions v2 (docs/23): columns on card_transactions, then labels / links / rules tables.
+  const tinfo2 = await db.execute("PRAGMA table_info(card_transactions)");
+  const tcols2 = new Set(tinfo2.rows.map((r) => String((r as unknown as Record<string, unknown>).name)));
+  for (const col of ["excluded", "reviewed"] as const) {
+    if (!tcols2.has(col)) await db.execute(`ALTER TABLE card_transactions ADD COLUMN ${col} INTEGER DEFAULT 0`);
+  }
+  await db.batch([...TXN_SCHEMA, "CREATE INDEX IF NOT EXISTS idx_txn_user_review ON card_transactions(user_email, reviewed, category)"], "write");
   return true;
 }
 
