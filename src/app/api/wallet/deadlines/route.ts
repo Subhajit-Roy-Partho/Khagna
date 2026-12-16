@@ -12,7 +12,7 @@ const PRIVATE = { "Cache-Control": "private, no-store" };
 // GET /api/wallet/deadlines?format=ics  -> text/calendar attachment (all-day events, reminder 3 days before)
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) {
       auth.error.headers.set("Cache-Control", "private, no-store");
       return auth.error;
