@@ -195,31 +195,19 @@ function DataTable({ caption, cols, rows }: { caption: string; cols: string[]; r
 }
 
 const pct = (n: number) => `${Number((n ?? 0).toFixed(1))}%`;
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** monthly_by_category arrives wide ({month, grocery: 12, ...}) or long ({month, category, spend}); accept both. */
+/** monthly_by_category: {categories: [top 6 ..., "other"], months: [{month, spend: {cat: n}}]}. Colour follows the category's slot. */
 function stackData(a: Analysis) {
+  const mbc = a.monthly_by_category;
   const months = (a.monthly ?? []).map((m) => m.month);
-  const rows = (a.monthly_by_category ?? []) as Record<string, number | string>[];
-  const long = rows.length > 0 && "category" in rows[0];
-  const byMonth = new Map<string, Record<string, number>>();
-  const order: string[] = [];
-  const seen = (k: string) => { if (!order.includes(k)) order.push(k); };
-  for (const r of rows) {
-    const m = String(r.month);
-    const o = byMonth.get(m) ?? {};
-    if (long) { const k = String(r.category); seen(k); o[k] = (o[k] ?? 0) + Number(r.spend ?? 0); }
-    else for (const [k, v] of Object.entries(r)) if (k !== "month" && typeof v === "number") { seen(k); o[k] = v; }
-    byMonth.set(m, o);
-  }
-  // largest first, "other" last so the neutral gray stays on top of the stack
-  const total = (k: string) => [...byMonth.values()].reduce((s, o) => s + (o[k] ?? 0), 0);
-  const named = order.filter((k) => k !== "other").sort((x, y) => total(y) - total(x));
-  const keys: StackKey[] = named.map((k, i) => ({ key: k, label: catLabel(k), color: SERIES[i % SERIES.length] }));
-  if (order.includes("other") || named.length > SERIES.length) keys.push({ key: "other", label: "Other", color: OTHER_COLOR });
-  const values = months.map((m) => byMonth.get(m) ?? {});
-  const totals = (a.monthly ?? []).map((m) => m.spend);
-  return { months, keys, values, totals, rewards: (a.monthly ?? []).map((m) => m.rewards_est) };
+  const byMonth = new Map(mbc.months.map((m) => [m.month, m.spend]));
+  const keys: StackKey[] = mbc.categories.map((k, i) => ({ key: k, label: k === "other" ? "Everything else" : catLabel(k), color: k === "other" ? OTHER_COLOR : SERIES[i % SERIES.length] }));
+  return {
+    months, keys,
+    values: months.map((m) => byMonth.get(m) ?? {}),
+    totals: (a.monthly ?? []).map((m) => m.spend),
+    rewards: (a.monthly ?? []).map((m) => m.rewards_est),
+  };
 }
 
 function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: string }) {
@@ -228,21 +216,26 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
   const t = a.totals;
   const tiles = [
     { label: "Spend", value: money(t.spend), sub: `${t.txn_count.toLocaleString("en-US")} transactions, ${money(t.avg_per_month)} / month` },
-    { label: "Rewards (est.)", value: money(t.est_rewards), sub: t.refunds ? `after ${money(t.refunds)} refunds` : "from your cards' rates" },
+    { label: "Rewards (est.)", value: money(t.est_rewards), sub: t.refunds ? `${money(t.refunds)} refunded` : "from your cards' rates" },
     { label: "Realised rate", value: pct(t.realised_rate), sub: "rewards / spend" },
     { label: "Missed rewards", value: money(t.missed), sub: `${money(t.potential)} possible with the best card` },
   ];
-  const wk = WEEKDAYS.map((d, i) => {
-    const hit = (a.weekday ?? []).find((w) => String(w.day).toLowerCase().startsWith(d.toLowerCase()) || Number(w.day) === (i + 1) % 7);
-    return { key: d, label: d, value: hit?.spend ?? 0 };
+  // API weekday is Sunday = 0; show Monday first
+  const wk = [1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const w = (a.weekday ?? []).find((x) => x.weekday === d);
+    return { key: String(d), label: (w?.name ?? "").slice(0, 3), value: w?.spend ?? 0 };
   });
   const subsTotal = (a.recurring ?? []).reduce((s, r) => s + r.annual_cost, 0);
+  const cadenceWord: Record<string, string> = { weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", quarterly: "Every 3 months", yearly: "Yearly" };
 
   return (
     <>
+      {a.truncated && (
+        <p className="notice" role="status">This range has {a.rows_in_range.toLocaleString("en-US")} transactions. The numbers below use the newest {a.rows_analysed.toLocaleString("en-US")}. Narrow the range for exact totals.</p>
+      )}
       {a.review_queue > 0 && (
         <div className="notice flex flex-wrap items-center gap-2" role="status">
-          <span className="min-w-0 flex-1">{a.review_queue} transaction{a.review_queue === 1 ? "" : "s"} still in &ldquo;Everything else&rdquo; and not reviewed. Categorising them sharpens every chart.</span>
+          <span className="min-w-0 flex-1">{a.review_queue.toLocaleString("en-US")} transaction{a.review_queue === 1 ? "" : "s"} still in &ldquo;Everything else&rdquo; and not reviewed. Categorising them sharpens every chart.</span>
           <Link href="/wallet/transactions?review=1" className="btn btn-secondary btn-sm">Review them</Link>
         </div>
       )}
@@ -257,7 +250,7 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
         ))}
       </dl>
 
-      <Card id="an-monthly" title="Spend by month" sub="Stacked by category. Refunds are not netted here." how="Sum of purchases (positive amounts) per calendar month in the range, grouped by each transaction's category. Months with no spending show as zero. The six biggest categories get a colour; the rest are grouped as Other. Excluded rows are left out.">
+      <Card id="an-monthly" title="Spend by month" sub="Purchases stacked by category. Refunds are not netted here." how="Sum of purchases (positive amounts) per calendar month in the range, grouped by each transaction's category. Months with no spending show as zero. The six biggest categories get a colour; everything else is grouped into the gray segment. Excluded rows are left out.">
         {table ? (
           <DataTable caption="Monthly spend" cols={["Month", "Spend", "Est. rewards"]} rows={(a.monthly ?? []).map((m) => [monthLabel(m.month, true), usd2.format(m.spend), usd2.format(m.rewards_est)])} />
         ) : (
@@ -271,33 +264,33 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card id="an-cat" title="By category" how="Share of total spend per category after excluded rows are removed. Colours match the monthly chart; categories outside the top six are gray.">
           {table ? <DataTable caption="Spend by category" cols={["Category", "Spend", "Share"]} rows={a.by_category.map((c) => [catLabel(c.key), usd2.format(c.spend), pct(c.pct)])} />
-            : <HBars items={a.by_category.map((c) => ({ key: c.key, label: catLabel(c.key), value: c.spend, sub: pct(c.pct) }))} colorOf={colorOf} />}
+            : <HBars items={a.by_category.slice(0, 10).map((c) => ({ key: c.key, label: catLabel(c.key), value: c.spend, sub: pct(c.pct) }))} colorOf={colorOf} />}
         </Card>
         <Card id="an-merch" title="Top merchants" how="Descriptions are normalised (store numbers, state codes and card-network noise removed) so FRYS #123 and FRYS #456 count together. Top 15 by spend.">
-          {table ? <DataTable caption="Top merchants" cols={["Merchant", "Spend", "Charges", "Average", "Last seen"]} rows={a.top_merchants.map((m) => [m.merchant, usd2.format(m.spend), m.count, usd2.format(m.avg), shortDay(m.last)])} />
-            : <HBars items={a.top_merchants.slice(0, 10).map((m) => ({ key: m.merchant, label: m.merchant, value: m.spend, sub: `${m.count}x` }))} />}
+          {table ? <DataTable caption="Top merchants" cols={["Merchant", "Spend", "Charges", "Average", "Last seen"]} rows={a.top_merchants.map((m) => [m.name, usd2.format(m.spend), m.count, usd2.format(m.avg), shortDay(m.last)])} />
+            : <HBars items={a.top_merchants.slice(0, 10).map((m) => ({ key: m.merchant, label: m.name, value: m.spend, sub: `${m.count}x` }))} />}
         </Card>
         <Card id="an-card" title="By card" how="Spend per card in the range, with the share of the total.">
-          {table ? <DataTable caption="Spend by card" cols={["Card", "Spend", "Share"]} rows={a.by_card.map((c) => [c.key, usd2.format(c.spend), pct(c.pct)])} />
-            : <HBars items={a.by_card.map((c) => ({ key: c.key, label: c.key, value: c.spend, sub: pct(c.pct) }))} color={SERIES[2]} />}
+          {table ? <DataTable caption="Spend by card" cols={["Card", "Spend", "Share"]} rows={a.by_card.map((c) => [c.name, usd2.format(c.spend), pct(c.pct)])} />
+            : <HBars items={a.by_card.map((c) => ({ key: c.key, label: c.name, value: c.spend, sub: pct(c.pct) }))} color={SERIES[2]} />}
         </Card>
-        <Card id="an-label" title="Labels" sub="A transaction with two labels counts under both." how="Spend of the transactions carrying each label. Labels overlap, so the shares add up to more than 100%.">
-          {table ? <DataTable caption="Spend by label" cols={["Label", "Spend", "Transactions"]} rows={a.by_label.map((c) => [c.key, usd2.format(c.spend), c.count])} />
-            : <HBars items={a.by_label.map((c) => ({ key: c.key, label: c.key, value: c.spend, sub: `${c.count}` }))} color={SERIES[6] ?? SERIES[4]} empty="No labelled transactions in this range. Label some on the Transactions page." />}
+        <Card id="an-label" title="Labels" sub="A transaction with two labels counts under both." how="Spend of the transactions carrying each label. Labels overlap, so the shares can add up to more than 100%.">
+          {table ? <DataTable caption="Spend by label" cols={["Label", "Spend", "Transactions"]} rows={a.by_label.map((c) => [c.name, usd2.format(c.spend), c.count])} />
+            : <HBars items={a.by_label.map((c) => ({ key: c.key, label: c.name, value: c.spend, sub: `${c.count}x` }))} color={SERIES[4]} empty="No labelled transactions in this range. Label some on the Transactions page." />}
         </Card>
       </div>
 
       <Card id="an-subs" title="Subscriptions and recurring charges" sub={a.recurring?.length ? `Detected, not certain. About ${money(subsTotal)} a year.` : undefined} how="A merchant is listed when it charged at least 3 times at a steady spacing (weekly, every 2 weeks, monthly, quarterly or yearly, within 20%) and the amounts are within 10% of each other. Yearly cost = average amount x charges per year.">
         {!a.recurring?.length ? <p className="text-sm text-ink-mute">No recurring charges detected. This needs at least 3 charges from one merchant at a steady rhythm.</p>
-          : table ? <DataTable caption="Recurring charges" cols={["Merchant", "Cadence", "Amount", "Last", "Next", "Per year"]} rows={a.recurring.map((r) => [r.merchant, r.cadence, usd2.format(r.avg_amount), shortDay(r.last), r.next_expected ? shortDay(r.next_expected) : "", usd2.format(r.annual_cost)])} />
+          : table ? <DataTable caption="Recurring charges" cols={["Merchant", "Cadence", "Amount", "Last", "Next", "Per year"]} rows={a.recurring.map((r) => [r.name, cadenceWord[r.cadence] ?? r.cadence, usd2.format(r.avg_amount), shortDay(r.last), r.next_expected ? shortDay(r.next_expected) : "", usd2.format(r.annual_cost)])} />
           : (
             <ul className="divide-y divide-line">
               {a.recurring.map((r) => (
                 <li key={r.merchant + r.cadence} className="flex items-center gap-3 py-2.5">
                   <span className="icon-tile shrink-0" aria-hidden><CalendarClock size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{r.merchant}</p>
-                    <p className="text-xs text-ink-mute">{r.cadence} · {usd2.format(r.avg_amount)}{r.next_expected ? ` · next about ${shortDay(r.next_expected)}` : ""}</p>
+                    <p className="truncate text-sm font-medium">{r.name}</p>
+                    <p className="text-xs text-ink-mute">{cadenceWord[r.cadence] ?? r.cadence} · {usd2.format(r.avg_amount)}{r.next_expected ? ` · next about ${shortDay(r.next_expected)}` : ""}</p>
                   </div>
                   <p className="tnum shrink-0 text-sm font-semibold">{money(r.annual_cost)}<span className="text-xs font-normal text-ink-mute">/yr</span></p>
                 </li>
@@ -307,40 +300,39 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
       </Card>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <Card id="an-cap" title="Bonus-category caps" how="For each card whose best reward has a spending cap, the transactions in the current cap window (month, quarter or year, as the benefit defines it) in the matching category, compared with the cap.">
-          {!a.cap_usage?.length ? <p className="text-sm text-ink-mute">None of your cards has a capped bonus category with spending in the current window.</p>
-            : table ? <DataTable caption="Cap usage" cols={["Card", "Benefit", "Used", "Cap"]} rows={a.cap_usage.map((c) => [c.card, c.benefit ?? c.label ?? c.category ?? "", usd2.format(c.used), usd2.format(c.cap)])} />
+        <Card id="an-cap" title="Bonus-category caps" sub="Current month, quarter or year, as each benefit defines it." how="For each card whose best reward has a spending cap, the purchases in the current cap window (calendar month, quarter or year) that earned that reward, compared with the cap. A billing-cycle cap is approximated by the calendar month.">
+          {!a.cap_usage?.length ? <p className="text-sm text-ink-mute">None of your cards has a capped bonus category right now.</p>
+            : table ? <DataTable caption="Cap usage" cols={["Card", "Reward", "Used", "Cap"]} rows={a.cap_usage.map((c) => [c.card, c.text, usd2.format(c.used), usd2.format(c.cap)])} />
             : (
               <ul className="space-y-3">
-                {a.cap_usage.map((c, i) => {
-                  const p = c.cap > 0 ? Math.min(100, (c.used / c.cap) * 100) : 0;
+                {a.cap_usage.map((c) => {
+                  const p = Math.min(100, c.pct);
                   const full = c.used >= c.cap;
                   return (
-                    <li key={i}>
+                    <li key={`${c.user_card_id}-${c.benefit_id}`}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                        <span className="min-w-0 truncate">{c.benefit ?? c.label ?? c.category} <span className="text-xs text-ink-mute">{c.card}</span></span>
-                        <span className="tnum shrink-0 font-medium">{money(c.used)} of {money(c.cap)}{c.window || c.period ? <span className="ml-1 text-xs font-normal text-ink-mute">{c.window ?? c.period}</span> : null}</span>
+                        <span className="min-w-0 truncate">{catLabel(c.category)} <span className="text-xs text-ink-mute">{c.card}</span></span>
+                        <span className="tnum shrink-0 font-medium">{money(c.used)} of {money(c.cap)}<span className="ml-1 text-xs font-normal text-ink-mute">/ {c.per}</span></span>
                       </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={Math.round(p)} aria-valuemin={0} aria-valuemax={100} aria-label={`${c.card} cap used`}>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={Math.round(p)} aria-valuemin={0} aria-valuemax={100} aria-label={c.text}>
                         <div className="h-full rounded-full" style={{ width: `${p}%`, background: full ? "#b45309" : SERIES[0] }} />
                       </div>
-                      {full && <p className="mt-0.5 text-xs text-amber-800">Cap reached: spend beyond this earns the base rate.</p>}
+                      <p className="mt-0.5 text-xs text-ink-mute">{full ? <span className="text-amber-800">Cap reached: more spend here earns the base rate.</span> : `${money(c.remaining)} left until ${shortDay(c.window_end)}`}</p>
                     </li>
                   );
                 })}
               </ul>
             )}
         </Card>
-        <Card id="an-fees" title="Fees versus rewards" how="For each card with an annual fee: estimated rewards earned in the range scaled to a year, plus offers you marked used, compared with the fee. The ratio is an estimate; it ignores points valuation and sign-up bonuses.">
+        <Card id="an-fees" title="Fees versus rewards" how="For each card with an annual fee: estimated rewards earned in the range scaled to a year, plus offers you marked used, compared with the fee. An estimate: it ignores points valuation and sign-up bonuses.">
           {!a.fees_vs_rewards?.length ? <p className="text-sm text-ink-mute">No cards with an annual fee in this view.</p>
-            : table ? <DataTable caption="Fees versus rewards" cols={["Card", "Fee", "Rewards / yr", "Credits used"]} rows={a.fees_vs_rewards.map((f) => [f.card, usd2.format(f.annual_fee), usd2.format(f.rewards_est), usd2.format(f.credits_used)])} />
+            : table ? <DataTable caption="Fees versus rewards" cols={["Card", "Fee", "Rewards / yr", "Credits / yr", "Ratio"]} rows={a.fees_vs_rewards.map((f) => [f.card, usd2.format(f.annual_fee), usd2.format(f.rewards_annual), usd2.format(f.credits_used_annual), `${f.ratio}x`])} />
             : (
               <ul className="divide-y divide-line">
                 {a.fees_vs_rewards.map((f) => (
-                  <li key={f.card} className="py-2.5">
-                    <div className="flex items-baseline justify-between gap-3"><p className="min-w-0 truncate text-sm font-medium">{f.card}</p><p className="tnum shrink-0 text-xs text-ink-mute">fee {money(f.annual_fee)}</p></div>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-sm"><TrendingUp size={14} className="shrink-0 text-ink-mute" aria-hidden /> {f.verdict}</p>
-                    <p className="tnum text-xs text-ink-mute">Rewards about {money(f.rewards_est)} / yr{f.credits_used ? `, credits used ${money(f.credits_used)}` : ""}</p>
+                  <li key={f.user_card_id} className="py-2.5">
+                    <div className="flex items-baseline justify-between gap-3"><p className="min-w-0 truncate text-sm font-medium">{f.card}</p><p className="tnum shrink-0 text-xs text-ink-mute">fee {money(f.annual_fee)} / yr</p></div>
+                    <p className="mt-0.5 flex items-start gap-1.5 text-sm"><TrendingUp size={14} className="mt-1 shrink-0 text-ink-mute" aria-hidden /><span className="min-w-0 break-words">{f.verdict}</span></p>
                   </li>
                 ))}
               </ul>
@@ -348,32 +340,51 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
         </Card>
       </div>
 
-      <Card id="an-anom" title="Worth a look" how="Charges at least 3x the merchant's median and at least $100, and the same merchant and amount twice within 3 days (a possible duplicate). These are hints; legitimate large or repeated purchases show up too.">
-        {!a.anomalies?.length ? <p className="text-sm text-ink-mute">Nothing unusual found.</p>
-          : table ? <DataTable caption="Anomalies" cols={["Type", "Merchant", "Date", "Amount"]} rows={a.anomalies.map((x) => [x.kind, x.merchant, shortDay(x.date), usd2.format(x.amount)])} />
-          : (
-            <ul className="divide-y divide-line">
-              {a.anomalies.map((x, i) => {
-                const dup = /dup/i.test(x.kind);
-                return (
-                  <li key={i} className="flex items-center gap-3 py-2.5">
-                    <span className={`badge shrink-0 ${dup ? "badge-amber" : "badge-blue"}`}>{dup ? <Copy size={11} aria-hidden /> : <TrendingUp size={11} aria-hidden />}{dup ? "Possible duplicate" : "Unusually large"}</span>
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{x.merchant}</p><p className="truncate text-xs text-ink-mute">{shortDay(x.date)}{x.note ? ` · ${x.note}` : x.median ? ` · usual ${money(x.median)}` : ""}</p></div>
-                    <p className="tnum shrink-0 text-sm font-semibold">{usd2.format(x.amount)}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        <Card id="an-anom" title="Worth a look" how="Charges at least 3x the merchant's median and at least $100, and the same merchant and amount twice within 3 days (a possible duplicate). These are hints: legitimate large or repeated purchases show up too.">
+          {!a.anomalies?.length ? <p className="text-sm text-ink-mute">Nothing unusual found.</p>
+            : table ? <DataTable caption="Anomalies" cols={["Type", "Merchant", "Date", "Amount"]} rows={a.anomalies.map((x) => [x.kind === "duplicate" ? "Possible duplicate" : "Unusually large", x.merchant, shortDay(x.posted_on), usd2.format(x.amount)])} />
+            : (
+              <ul className="divide-y divide-line">
+                {a.anomalies.map((x) => {
+                  const dup = x.kind === "duplicate";
+                  return (
+                    <li key={`${x.kind}-${x.txn_id}`} className="py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className={`badge shrink-0 ${dup ? "badge-amber" : "badge-blue"}`}>{dup ? <Copy size={11} aria-hidden /> : <TrendingUp size={11} aria-hidden />}{dup ? "Possible duplicate" : "Unusually large"}</span>
+                        <p className="min-w-0 flex-1 truncate text-sm font-medium">{x.merchant}</p>
+                        <p className="tnum shrink-0 text-sm font-semibold">{usd2.format(x.amount)}</p>
+                      </div>
+                      <p className="mt-0.5 text-xs text-ink-mute">{shortDay(x.posted_on)} · {x.detail}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+        </Card>
+        <Card id="an-missed" title="Rewards left on the table" sub="Purchases where another card of yours would have earned more." how="For each purchase, your best card for that merchant and category is compared with the card you used, using the listed reward rates and caps. The difference is the missed amount. Only differences of 25 cents or more are listed; the 15 biggest are shown.">
+          {!a.missed_top?.length ? <p className="text-sm text-ink-mute">No notable misses. You used the best card for most purchases.</p>
+            : table ? <DataTable caption="Missed rewards" cols={["Date", "Merchant", "Used", "Best", "Missed"]} rows={a.missed_top.map((m) => [shortDay(m.posted_on), m.merchant, `${m.used_card} ${m.used_rate}%`, `${m.best_card} ${m.best_rate}%`, usd2.format(m.missed)])} />
+            : (
+              <ul className="divide-y divide-line">
+                {a.missed_top.slice(0, 8).map((m) => (
+                  <li key={m.txn_id} className="py-2.5">
+                    <div className="flex items-baseline justify-between gap-3"><p className="min-w-0 truncate text-sm font-medium">{m.merchant}</p><p className="tnum shrink-0 text-sm font-semibold text-amber-800">-{usd2.format(m.missed)}</p></div>
+                    <p className="text-xs text-ink-mute">{shortDay(m.posted_on)} · {usd2.format(m.amount)} on {m.used_card} ({m.used_rate}%); {m.best_card} earns {m.best_rate}%</p>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-      </Card>
+                ))}
+              </ul>
+            )}
+        </Card>
+      </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card id="an-week" title="Day of the week" how="Total spend by weekday of the transaction date.">
           {table ? <DataTable caption="Spend by weekday" cols={["Day", "Spend"]} rows={wk.map((w) => [w.label, usd2.format(w.value)])} /> : <MiniColumns items={wk} />}
         </Card>
         <Card id="an-size" title="Purchase sizes" how="Purchases bucketed by amount: under $10, $10 to $50, $50 to $200, and $200 or more. Shows how many there were and how much they add up to.">
-          {table ? <DataTable caption="Purchase sizes" cols={["Size", "Count", "Total"]} rows={(a.size_buckets ?? []).map((b) => [b.bucket, b.count, usd2.format(b.sum)])} />
-            : <HBars items={(a.size_buckets ?? []).map((b) => ({ key: b.bucket, label: b.bucket, value: b.sum, sub: `${b.count}x` }))} color={SERIES[1]} />}
+          {table ? <DataTable caption="Purchase sizes" cols={["Size", "Count", "Total"]} rows={(a.size_buckets ?? []).map((b) => [b.label, b.count, usd2.format(b.spend)])} />
+            : <HBars items={(a.size_buckets ?? []).map((b) => ({ key: b.key, label: b.label, value: b.spend, sub: `${b.count}x` }))} color={SERIES[1]} />}
         </Card>
       </div>
 
