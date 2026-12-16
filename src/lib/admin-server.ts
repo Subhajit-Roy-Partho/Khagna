@@ -3,7 +3,7 @@
 // SQLite file. All SQL is parameterised. No auth here: the route handlers call
 // requireAdmin() first and write the audit_log rows.
 import type { Client } from "@libsql/client";
-import { getDb, initDb } from "./db";
+import { TXN_SCHEMA, getDb, initDb } from "./db";
 
 export type Fail = { ok: false; status: number; error: string };
 export type Done<T = object> = { ok: true } & T;
@@ -225,6 +225,7 @@ export async function deleteUser(
   if (!cur) return fail(404, "User not found.");
   const gone = "NOT EXISTS (SELECT 1 FROM users WHERE lower(email)=?)";
   const own = "SELECT id FROM user_cards WHERE user_email=?";
+  await c.batch(TXN_SCHEMA, "write"); // labels / links / rules tables (idempotent; test databases may predate them)
   const res = await c.batch(
     [
       {
@@ -235,6 +236,10 @@ export async function deleteUser(
       { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${own}) AND ${gone}`, args: [email, email] },
       { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${own}) AND ${gone}`, args: [email, email] },
       { sql: `DELETE FROM user_cards WHERE user_email=? AND ${gone}`, args: [email, email] },
+      // transaction labels (links go by label ownership: the transactions are already gone) and rules
+      { sql: `DELETE FROM txn_label_links WHERE label_id IN (SELECT id FROM txn_labels WHERE user_email=?) AND ${gone}`, args: [email, email] },
+      { sql: `DELETE FROM txn_labels WHERE user_email=? AND ${gone}`, args: [email, email] },
+      { sql: `DELETE FROM txn_rules WHERE user_email=? AND ${gone}`, args: [email, email] },
     ],
     "write"
   );

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
 import { getUserCard } from "@/lib/wallet-server";
-import { addTransactions, TxnBadRequest, validDate } from "@/lib/txn-store";
+import { TxnBadRequest, validDate } from "@/lib/txn-store";
+import { addTransactions } from "@/lib/txn-import";
 import type { Txn } from "@/lib/wallet-types";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ function toTxn(r: Record<string, unknown>): Txn {
     source: (String(r.source || "manual") as Txn["source"]),
     external_id: String(r.external_id ?? ""),
     created_at: String(r.created_at ?? ""),
+    excluded: Number(r.excluded) ? 1 : 0,
+    reviewed: Number(r.reviewed) ? 1 : 0,
   };
 }
 
@@ -118,13 +121,19 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     const sp = req.nextUrl.searchParams;
     const db = getDb();
     if (sp.get("all") === "1") {
-      const r = await db.execute({ sql: "DELETE FROM card_transactions WHERE user_card_id=? AND user_email=?", args: [a.cardId, a.email] });
-      return NextResponse.json({ ok: true, deleted: r.rowsAffected });
+      const r = await db.batch([
+        { sql: "DELETE FROM txn_label_links WHERE txn_id IN (SELECT id FROM card_transactions WHERE user_card_id=? AND user_email=?)", args: [a.cardId, a.email] },
+        { sql: "DELETE FROM card_transactions WHERE user_card_id=? AND user_email=?", args: [a.cardId, a.email] },
+      ], "write");
+      return NextResponse.json({ ok: true, deleted: r[1].rowsAffected });
     }
     const tid = Number(sp.get("txn_id"));
     if (!Number.isInteger(tid) || tid <= 0) return fail(400, "Give txn_id or all=1.");
-    const r = await db.execute({ sql: "DELETE FROM card_transactions WHERE id=? AND user_card_id=? AND user_email=?", args: [tid, a.cardId, a.email] });
-    return NextResponse.json({ ok: true, deleted: r.rowsAffected });
+    const r = await db.batch([
+      { sql: "DELETE FROM txn_label_links WHERE txn_id IN (SELECT id FROM card_transactions WHERE id=? AND user_card_id=? AND user_email=?)", args: [tid, a.cardId, a.email] },
+      { sql: "DELETE FROM card_transactions WHERE id=? AND user_card_id=? AND user_email=?", args: [tid, a.cardId, a.email] },
+    ], "write");
+    return NextResponse.json({ ok: true, deleted: r[1].rowsAffected });
   } catch (e) {
     console.error("transactions DELETE failed", e);
     return fail(500, "Could not delete transactions.");

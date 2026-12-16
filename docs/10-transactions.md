@@ -1,7 +1,9 @@
 # 10 — Transactions and insights
 
 Per-card transaction history plus a monthly insights view. Contract: `docs/08-wallet-api.md`.
-Code: `src/lib/txn-categorize.ts`, `txn-csv.ts`, `txn-store.ts`, `txn-insights.ts`;
+Transactions v2 (wallet-wide list, labels, rules, bulk actions, OFX/QIF, analysis) builds on this page: see `docs/23-transactions-v2.md`.
+Code: `src/lib/txn-categorize.ts`, `txn-csv.ts`, `txn-store.ts` (row validation), `txn-import.ts` (insert + routing + dedupe), `txn-insights.ts`;
+v2: `txn-ofx.ts`, `txn-qif.ts`, `txn-rules.ts`, `txn-rules-store.ts`, `txn-labels-store.ts`, `txn-edit.ts`, `txn-filters.ts`, `txn-analysis.ts`, `txn-analysis-server.ts`, `txn-export.ts`;
 routes `src/app/api/wallet/[id]/transactions` and `src/app/api/wallet/insights`;
 UI `src/components/wallet/TransactionsPanel.tsx` and `InsightsPanel.tsx`.
 
@@ -31,7 +33,10 @@ UI `src/components/wallet/TransactionsPanel.tsx` and `InsightsPanel.tsx`.
   against the engine's merchants (longest whole-word hit wins), then keyword rules
   (restaurant, gas, airline, pharmacy, phone/cable, rideshare, streaming, cinema ...), else `other`.
   An explicit category from the user is kept; auto-detection runs when it is missing or `other`.
-* CSV rows without an `external_id` get `sha1(date | amount | merchant | n-th occurrence in the batch)`.
+* The user's rules (docs/23) run first: a rule's category beats auto-detection (an explicit category other than `other` in the row
+  still wins), its labels are attached and its exclusion applied. Then the engine matching above fills what is left.
+* CSV rows without an `external_id` get `sha1(date | amount | merchant | n-th occurrence in the batch)` (the n-th occurrence is
+  counted per card in the wallet-wide import; for a single card the hash is identical to the per-card route, so the two paths dedupe each other).
   Re-importing an overlapping export therefore skips rows that are already stored ("skipped" in the result).
   Caveat: if the same merchant/amount/day appears a different number of times in two exports, the extra
   occurrence is treated as new.
@@ -48,10 +53,21 @@ approximate cents-per-point table in `card-match.ts`, and multiplies by the amou
 * Limits of the estimate: spending caps, rotating/top-category offers, portal-only bookings, statement credits and
   welcome bonuses are not modelled; merchant detection is a best guess from the statement text.
 
+## Wallet-wide import (v2)
+
+`POST /api/wallet/transactions/import` takes normalised rows with an optional `card` (last 4 digits, `xxxx1234`, nickname or display
+name, case-insensitive). The reference must match exactly one card; zero or several matches are reported in `unmatched` (never guessed) and
+those rows use `default_card_id` when given, else are skipped. `dry_run:true` returns the same report (counts, per-card tally, new labels,
+the first 20 rows with their category / labels / duplicate flag) and writes nothing, not even labels.
+OFX/QFX (`FITID` becomes `external_id`) and QIF files are parsed in the browser by `txn-ofx.ts` / `txn-qif.ts`: size limit 5 MB,
+credentials blocks skipped unread, only the last 4 digits of an account id kept, OFX/QIF amounts (money out negative) negated so
+purchases are positive.
+
 ## Limits and security
 
 * At most 1000 rows per POST (the UI sends 500), 1.5 MB body, 200 characters per merchant/note, 50,000 stored
-  transactions per user, 5 MB CSV file in the UI. Every query is scoped by the signed-in user's email and the
+  transactions per user (also enforced by the wallet-wide import, 413), 5 MB statement file in the UI, at most 20,000 rows read for
+  one analysis or one "apply rules" run (the response says `truncated`). Every query is scoped by the signed-in user's email and the
   card is verified with `getUserCard` first (404 otherwise).
 
 ## Privacy

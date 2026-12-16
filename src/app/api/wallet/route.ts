@@ -92,6 +92,9 @@ export async function DELETE(req: NextRequest) {
       [
         { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${ids})`, args: [email] },
         { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${ids})`, args: [email] },
+        { sql: "DELETE FROM txn_label_links WHERE label_id IN (SELECT id FROM txn_labels WHERE user_email=?) OR txn_id IN (SELECT id FROM card_transactions WHERE user_email=?)", args: [email, email] },
+        { sql: "DELETE FROM txn_labels WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM txn_rules WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM card_transactions WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM user_cards WHERE user_email=?", args: [email] },
       ],
