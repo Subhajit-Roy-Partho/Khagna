@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // PUT /api/wallet/[id]/choices {slot_key, picks: string[], valid_to?}
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const id = Number((await ctx.params).id);
     const w = Number.isInteger(id) && id > 0 ? await getWalletCard(auth.user.email, id) : null;

@@ -14,9 +14,9 @@ async function ownedId(ctx: Ctx): Promise<number> {
   return id;
 }
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     const card = await getWalletCard(auth.user.email, await ownedId(ctx));
     if (!card) return NextResponse.json({ ok: false, error: "Card not found." }, { status: 404 });
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const id = await ownedId(ctx);
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -48,9 +48,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
 }
 
-export async function DELETE(_req: NextRequest, ctx: Ctx) {
+export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const id = await ownedId(ctx);
     const email = auth.user.email;

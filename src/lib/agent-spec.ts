@@ -1,0 +1,95 @@
+// Machine-readable description of the agent API (served by GET /api/agent/spec, no auth). Hand-written on purpose:
+// it is the contract an external agent configures itself from. scripts/agent-spec-check.ts fails when a route that
+// accepts a token is missing here, or a listed write route is not in the replay registry. Contract: docs/21, guide: docs/22.
+import { AGENT_LIMITS, AGENT_SCOPES, type AgentScope } from "./agent-types";
+
+export type SpecEndpoint = {
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  /** path with [name] segments, exactly as in the replay registry */
+  path: string;
+  scope: AgentScope;
+  summary: string;
+  query?: Record<string, string>;
+  body?: Record<string, string>;
+  example?: unknown;
+  /** reads never change data; some POST bodies (an import preview) are read-only too */
+  readOnly?: boolean;
+  /** how a write behaves */
+  writes?: "direct-or-queued" | "always-queued";
+};
+
+const W = "direct-or-queued" as const;
+
+export const AGENT_ENDPOINTS: SpecEndpoint[] = [
+  // ---- wallet:read
+  { method: "GET", path: "/api/wallet", scope: "wallet:read", readOnly: true, summary: "All cards in the user's wallet plus a summary." },
+  { method: "GET", path: "/api/wallet/[id]", scope: "wallet:read", readOnly: true, summary: "One wallet card (id = wallet card id from GET /api/wallet) with its choice slots." },
+  { method: "GET", path: "/api/wallet/insights", scope: "wallet:read", readOnly: true, query: { month: "YYYY-MM (default: this month)" }, summary: "Spend and rewards insights for a month." },
+  { method: "GET", path: "/api/wallet/export", scope: "wallet:read", readOnly: true, query: { format: "json | csv | yaml (yaml re-imports via POST /api/wallet/import)" }, summary: "Everything stored about the wallet." },
+  { method: "GET", path: "/api/wallet/[id]/offers", scope: "wallet:read", readOnly: true, summary: "Offers and credits on a wallet card." },
+  { method: "GET", path: "/api/wallet/[id]/transactions", scope: "wallet:read", readOnly: true, query: { from: "YYYY-MM-DD", to: "YYYY-MM-DD", q: "text", limit: "1-500", offset: "number" }, summary: "Transactions of a wallet card." },
+  { method: "GET", path: "/api/extras", scope: "wallet:read", readOnly: true, query: { mine: "1 = extras for the user's wallet cards", card_id: "catalog card id", bank: "text", include_expired: "1" }, summary: "Extra benefits (shopping portals, activations ...). mine=1 needs this scope; without it the list is public." },
+
+  // ---- wallet:write
+  { method: "POST", path: "/api/wallet", scope: "wallet:write", writes: W, summary: "Add a card to the wallet.", body: { card_id: "catalog card id", custom: "{name, bank, annual_fee, benefits?} instead of card_id", "...": "optional nickname, last4 (last four digits only), opened_on, statement_day, due_day, status, notes, bonus_* ..." }, example: { card_id: 12, nickname: "Everyday", last4: "0123", opened_on: "2026-03-01" } },
+  { method: "PATCH", path: "/api/wallet/[id]", scope: "wallet:write", writes: W, summary: "Change fields of a wallet card.", body: { "...": "any subset of the POST /api/wallet optional fields, e.g. fee_month, annual_fee_override, balance, status, bonus_deadline" }, example: { fee_month: 3, notes: "fee waived in March" } },
+  { method: "DELETE", path: "/api/wallet/[id]", scope: "wallet:write", writes: "always-queued", summary: "Remove a card (with its benefits, offers and transactions). ALWAYS a proposal the user must approve." },
+  { method: "POST", path: "/api/wallet/[id]/benefits", scope: "wallet:write", writes: W, summary: "Add a custom benefit to a wallet card.", body: { category: "grocery|dining|fuel|travel|online|pharmacy|shopping|utilities|transit|entertainment|other", merchant_place: "any or a place id", reward_rate: "0-100", reward_type: "cashback|points|miles", cap: "text?", description: "text", valid_to: "YYYY-MM-DD?" } },
+  { method: "DELETE", path: "/api/wallet/[id]/benefits", scope: "wallet:write", writes: "always-queued", query: { benefit_id: "custom benefit id" }, summary: "Remove a custom benefit (always a proposal)." },
+  { method: "PUT", path: "/api/wallet/[id]/choices", scope: "wallet:write", writes: W, summary: "Set the picks of a reward option group on a card.", body: { slot_key: "option group key from GET /api/wallet/[id] slots", picks: "string[] of option ids", valid_to: "YYYY-MM-DD?" } },
+  { method: "POST", path: "/api/wallet/[id]/offers", scope: "wallet:write", writes: W, summary: "Add an offer or credit to a wallet card.", body: { title: "text", kind: "credit|offer|perk", amount: "number", cadence: "once|monthly|quarterly|semiannual|annual", expires_on: "YYYY-MM-DD?", merchant: "text?", activation_required: "boolean?", share: "boolean? (share anonymously with the community, default true)", notes: "text?" } },
+  { method: "PATCH", path: "/api/wallet/[id]/offers", scope: "wallet:write", writes: W, summary: "Change an offer (offer_id in the body); used:1 marks it used.", body: { offer_id: "number", "...": "any POST field, used: 0|1" } },
+  { method: "DELETE", path: "/api/wallet/[id]/offers", scope: "wallet:write", writes: "always-queued", query: { offer_id: "offer id" }, summary: "Remove an offer (always a proposal)." },
+  { method: "POST", path: "/api/wallet/[id]/transactions", scope: "wallet:write", writes: W, summary: "Add up to 1000 transactions (duplicates by external_id are skipped).", body: { transactions: "[{posted_on, merchant, amount, category?, note?, external_id?}]", source: "manual|csv?" } },
+  { method: "DELETE", path: "/api/wallet/[id]/transactions", scope: "wallet:write", writes: "always-queued", query: { txn_id: "transaction id", all: "1 = every transaction of the card" }, summary: "Remove transactions (always a proposal)." },
+  { method: "POST", path: "/api/wallet/import", scope: "wallet:write", writes: W, summary: "Import a wallet YAML/JSON file (docs/15). mode:'preview' is a dry run that never writes and is always direct; mode:'apply' follows the token mode.", body: { content: "file text", format: "yaml|json|auto?", mode: "preview|apply", on_conflict: "skip|merge|replace?", skip_errors: "boolean?" } },
+  { method: "PUT", path: "/api/extras/[id]/state", scope: "wallet:write", writes: W, summary: "Set the user's own state on an extra benefit.", body: { activated: "boolean?", hidden: "boolean?" } },
+
+  // ---- suggest
+  { method: "POST", path: "/api/suggestions", scope: "suggest", writes: W, summary: "Suggest a change, a removal, or an addition (kind 'add') to the Khagna team. Reviewed by an admin; nothing goes live by itself.", body: { target_type: "extra|benefit|signup|offer|card|other", target_id: "number (not for 'other')", kind: "change|wrong|expired|remove|add|other", message: "text, max 1000", proposed: "optional structured payload, see `suggestions`" } },
+  { method: "POST", path: "/api/extras", scope: "suggest", writes: W, summary: "Share an extra benefit (stored unverified).", body: { card_id: "catalog card id (or bank)", bank: "text", title: "text", kind: "shopping_portal|browser_extension|activation|category_boost|perk|other", expires_on: "YYYY-MM-DD (required)", description: "text?", reward_rate: "number?", reward_type: "cashback|points|miles?", url: "https link?" } },
+  { method: "POST", path: "/api/offers/community", scope: "suggest", writes: W, summary: "Report an offer on a catalog card to the community list (unverified).", body: { card_id: "catalog card id", title: "text", kind: "credit|offer|perk", amount: "number", merchant: "text?", expires_on: "YYYY-MM-DD?", activation_required: "boolean?" } },
+];
+
+export const AGENT_SPEC = {
+  name: "Khagna agent API",
+  version: 1,
+  docs: "docs/22-agent-guide.md",
+  auth: {
+    type: "bearer",
+    header: "Authorization: Bearer khg_<secret>",
+    how_to_get_a_token: "A signed-in user creates one in Settings > Agent access (/settings/agents). The secret is shown once. Agents cannot create, list or revoke tokens.",
+    errors: { "401": "missing, malformed, unknown, revoked or expired token", "403": "scope missing, or the endpoint is not available to agents", "429": "rate limit (see Retry-After seconds)" },
+  },
+  scopes: Object.fromEntries(AGENT_SCOPES.map((s) => [s, s === "wallet:read" ? "read the user's wallet data" : s === "wallet:write" ? "change the user's wallet data (DELETE is always a proposal)" : "submit suggestions, extra benefits and community offer reports"])),
+  scope_rule: "Scopes are strict: wallet:write does not include wallet:read.",
+  modes: {
+    propose: "Default. Every write is stored as a proposal and answered with HTTP 202 {ok:true, queued:true, proposal_id}. The user approves or rejects it in Khagna; approval replays the request through the real route with the same validation.",
+    direct: "Writes apply immediately and are audit-logged as agent:<token name>. DELETE is still always a proposal.",
+  },
+  queued_response: { status: 202, body: { ok: true, queued: true, proposal_id: "number", message: "text" } },
+  headers: { "X-Agent-Note": `optional, max ${AGENT_LIMITS.noteMax} characters: why you propose this (shown to the user in the inbox)` },
+  limits: {
+    requests_per_minute_per_token: AGENT_LIMITS.ratePerMinute,
+    max_active_tokens_per_user: AGENT_LIMITS.maxActiveTokens,
+    token_lifetime_days: { default: AGENT_LIMITS.defaultDays, max: AGENT_LIMITS.maxDays },
+    max_queued_body_bytes: AGENT_LIMITS.proposalBodyMax,
+    max_pending_proposals_per_user: AGENT_LIMITS.maxPendingPerUser,
+    proposal_expiry_days: AGENT_LIMITS.proposalExpiryDays,
+    suggestions_per_token_per_24h: AGENT_LIMITS.suggestionsPerDay,
+  },
+  never_available_to_agents: ["/api/account/*", "/api/admin/*", "/api/agent token management", "DELETE /api/wallet (erase everything)", "any other user's data", "catalog edits (suggest them instead)"],
+  never_send: "Bank logins, full card numbers, CVV, PINs, SSN. Khagna stores the last four digits only and rejects anything that looks like a full number.",
+  endpoints: AGENT_ENDPOINTS,
+  suggestions: {
+    note: "Use POST /api/suggestions. Agent suggestions are shown to admins with a 'via agent' badge. One open 'add' suggestion per card per person: put add_benefit and add_offer in the same `proposed` object; a repeat before review replaces it.",
+    limits: `${AGENT_LIMITS.suggestionsPerDay} per token per 24 h`,
+    examples: [
+      { what: "add a benefit to a catalog card", body: { target_type: "card", target_id: 12, kind: "add", message: "Card pages list 3% dining", proposed: { add_benefit: { category: "dining", merchant_place: "any", reward_rate: 3, reward_type: "cashback", cap: "", description: "3% on dining" } } } },
+      { what: "add an offer", body: { target_type: "card", target_id: 12, kind: "add", message: "Seen in the issuer app", proposed: { add_offer: { merchant: "Target", title: "5% back", amount: 0, expires_on: "2027-01-31", activation_required: true } } } },
+      { what: "change catalog fields (set: annual_fee, rating, apply_url, customer_care, bank_website)", body: { target_type: "card", target_id: 12, kind: "change", message: "Fee changed", proposed: { set: { annual_fee: 95 } } } },
+      { what: "change an expiry date", body: { target_type: "extra", target_id: 7, kind: "change", message: "Extended", proposed: { expires_on: "2027-01-31" } } },
+      { what: "report something expired", body: { target_type: "extra", target_id: 7, kind: "expired", message: "Offer ended last week" } },
+    ],
+  },
+} as const;

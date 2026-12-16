@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 // PUT /api/extras/[id]/state {activated?: boolean, hidden?: boolean}: the caller's own activation state.
 export async function PUT(req: NextRequest, ctx: Ctx) {
-  const auth = await requireUser();
+  const auth = await requireUser(req, "wallet:write");
   if ("error" in auth) return auth.error;
   try {
     const id = posInt((await ctx.params).id);

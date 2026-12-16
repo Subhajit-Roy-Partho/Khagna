@@ -46,6 +46,15 @@ function applyEffect(g: AdminSuggestionGroup): string {
     if (g.kind === "change" && proposedExpiry) return `Sets the sign-up bonus end date to ${proposedExpiry}.`;
   }
   if (g.target_type === "offer" && removal) return "Removes this community offer from the public list.";
+  if (g.target_type === "card" && g.kind === "add") {
+    const p = parseProposed(g.proposed);
+    const parts = [p?.add_benefit ? "a benefit row to the catalog card" : "", p?.add_offer ? "an unverified community offer on the card" : ""].filter(Boolean);
+    if (parts.length) return `Adds ${parts.join(" and ")}.`;
+  }
+  if (g.target_type === "card" && g.kind === "change") {
+    const set = parseProposed(g.proposed)?.set;
+    if (set && typeof set === "object") return `Updates the card: ${Object.entries(set as Record<string, unknown>).map(([k, v]) => `${k.replace(/_/g, " ")} = ${String(v)}`).join(", ")}.`;
+  }
   return "";
 }
 
@@ -167,6 +176,7 @@ export default function SuggestionsTab() {
                   <StatusBadge s={g.status} />
                   <span className="badge">{TARGET_LABEL[g.target_type]}</span>
                   <span className="badge badge-blue">{SUGGESTION_KIND_LABELS[g.kind]}</span>
+                  {g.via_agent && <span className="badge badge-brand" title="Submitted by an agent acting for a member">via agent: {g.via_agent}</span>}
                   <span className="badge badge-amber tnum">{g.reports} report{g.reports === 1 ? "" : "s"}</span>
                   {!g.target_exists && <span className="badge badge-red">Target gone</span>}
                   <span className="tnum ml-auto text-xs text-ink-mute">#{g.id}</span>
@@ -191,7 +201,7 @@ export default function SuggestionsTab() {
                 )}
                 {proposed && (
                   <p className="tnum text-[13px] text-ink">
-                    Proposed: {Object.entries(proposed).map(([k, v]) => `${k.replace(/_/g, " ")} = ${String(v)}`).join(", ")}
+                    Proposed: {Object.entries(proposed).map(([k, v]) => `${k.replace(/_/g, " ")} = ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join(", ")}
                   </p>
                 )}
                 {g.admin_note && <p className="break-words text-xs italic text-ink-soft">Note: {g.admin_note}</p>}
@@ -236,7 +246,7 @@ export default function SuggestionsTab() {
           title={action.apply ? "Apply this suggestion?" : action.status === "accepted" ? "Accept this suggestion?" : "Reject this suggestion?"}
           body={
             action.apply ? (
-              <>{applyEffect(action.group)} Every open report in this group is resolved as applied.</>
+              <>{applyEffect(action.group)} {action.group.kind === "add" ? "This addition is marked as applied." : "Every open report in this group is resolved as applied."}</>
             ) : action.status === "accepted" ? (
               <>Marks all {action.group.reports} report(s) as accepted. Nothing changes in the data: edit it yourself if needed.</>
             ) : (

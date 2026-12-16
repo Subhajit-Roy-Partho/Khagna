@@ -12,7 +12,7 @@ const fail = (status: number, error: string, extra: Record<string, unknown> = {}
 // preview: parse + plan, never writes. apply: re-plans against the current wallet and writes once (all-or-nothing).
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const declared = Number(req.headers.get("content-length") ?? 0);
     if (declared > MAX_BODY) return fail(413, `The file is too large (limit ${MAX_FILE_BYTES / 1024} KB).`);

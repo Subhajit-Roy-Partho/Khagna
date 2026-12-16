@@ -6,7 +6,9 @@ import { getDb, initDb } from "./db";
 import { ValidationError } from "./wallet-validate";
 import { ApiError, cleanText, httpsUrl, isRealDate, likeEsc, posInt, publicText, reporterHash } from "./reporter";
 import { expiryDate } from "./extras";
-import { adminModerate } from "./community-offers";
+import { adminCreateCommunityOffer, adminModerate, cleanOfferInput } from "./community-offers";
+import { CATEGORY_IDS } from "./wallet-types";
+import { AGENT_LIMITS } from "./agent-types";
 import {
   EXTRA_LIMITS, SUGGESTION_KINDS, SUGGESTION_STATUSES, SUGGESTION_TARGETS,
   type AdminSuggestionGroup, type MySuggestion, type SuggestionCounts, type SuggestionKind, type SuggestionStatus, type SuggestionTarget,
@@ -21,7 +23,7 @@ const bad = (m: string): never => {
   throw new ValidationError(m);
 };
 
-const emptyCounts = (): SuggestionCounts => ({ change: 0, wrong: 0, expired: 0, remove: 0, other: 0 });
+const emptyCounts = (): SuggestionCounts => ({ change: 0, wrong: 0, expired: 0, remove: 0, add: 0, other: 0 });
 const asTarget = (v: unknown): SuggestionTarget => {
   if (typeof v !== "string" || !(SUGGESTION_TARGETS as readonly string[]).includes(v)) return bad(`target_type must be one of: ${SUGGESTION_TARGETS.join(", ")}.`);
   return v as SuggestionTarget;
@@ -32,6 +34,73 @@ const asKind = (v: unknown): SuggestionKind => {
 };
 
 // ---------------------------------------------------------------- proposed
+
+const asObj = (x: unknown, label: string): Record<string, unknown> => {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return bad(`proposed.${label} must be an object.`);
+  return x as Record<string, unknown>;
+};
+const noExtra = (o: Record<string, unknown>, allowed: string[], label: string) => {
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) bad(`proposed.${label}.${k.slice(0, 30)} is not an allowed field (use ${allowed.join(", ")}).`);
+};
+const nonNeg = (v: unknown, label: string, max: number): number => {
+  const n = typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > max) return bad(`${label} must be a number between 0 and ${max}.`);
+  return n;
+};
+
+/** Catalog fields an admin can change in one click from `{"set": {...}}` on a card. */
+export const SET_FIELDS = ["annual_fee", "rating", "apply_url", "customer_care", "bank_website"] as const;
+function parseSet(x: unknown): Record<string, string | number> {
+  const o = asObj(x, "set");
+  noExtra(o, [...SET_FIELDS], "set");
+  const out: Record<string, string | number> = {};
+  for (const k of SET_FIELDS) {
+    const v = o[k];
+    if (v === undefined || v === null || v === "") continue;
+    if (k === "annual_fee") out.annual_fee = nonNeg(v, "proposed.set.annual_fee", 5000);
+    else if (k === "rating") out.rating = nonNeg(v, "proposed.set.rating", 5);
+    else if (k === "customer_care") {
+      const t = typeof v === "string" ? v.trim() : "";
+      if (!/^[0-9+().\-\sx]{5,40}$/.test(t)) bad("proposed.set.customer_care must be a phone number (digits, spaces and + ( ) - . only).");
+      out.customer_care = t;
+    } else out[k] = httpsUrl(v, `proposed.set.${k}`, 300);
+  }
+  if (!Object.keys(out).length) bad("proposed.set needs at least one of: " + SET_FIELDS.join(", ") + ".");
+  return out;
+}
+
+/** A catalog benefit row (validated like the wallet / admin benefit editors). */
+function parseAddBenefit(x: unknown) {
+  const o = asObj(x, "add_benefit");
+  noExtra(o, ["category", "merchant_place", "reward_rate", "reward_type", "cap", "description"], "add_benefit");
+  const category = typeof o.category === "string" ? o.category : "";
+  if (!(CATEGORY_IDS as readonly string[]).includes(category)) bad(`proposed.add_benefit.category must be one of: ${CATEGORY_IDS.join(", ")}.`);
+  const rt = o.reward_type === undefined || o.reward_type === "" ? "cashback" : o.reward_type;
+  if (rt !== "cashback" && rt !== "points" && rt !== "miles") bad("proposed.add_benefit.reward_type must be cashback, points or miles.");
+  const place = cleanText(o.merchant_place === undefined || o.merchant_place === "" ? "any" : o.merchant_place, 80).toLowerCase() || "any";
+  const description = publicText(o.description, "proposed.add_benefit.description", 200);
+  if (!description) bad("proposed.add_benefit.description is required.");
+  return {
+    category,
+    merchant_place: place,
+    reward_rate: nonNeg(o.reward_rate, "proposed.add_benefit.reward_rate", 100),
+    reward_type: rt as string,
+    cap: publicText(o.cap ?? "", "proposed.add_benefit.cap", 200),
+    description,
+  };
+}
+
+/** A community offer on the card (validated by the community-offer rules). */
+function parseAddOffer(x: unknown) {
+  const o = asObj(x, "add_offer");
+  noExtra(o, ["merchant", "title", "kind", "amount", "min_spend", "max_reward", "expires_on", "activation_required"], "add_offer");
+  const c = cleanOfferInput({
+    title: o.title as string, kind: (o.kind === undefined || o.kind === "" ? "offer" : o.kind) as string, amount: (o.amount ?? 0) as number,
+    merchant: o.merchant as string | undefined, expires_on: o.expires_on as string | undefined, activation_required: o.activation_required as boolean | number | undefined,
+    min_spend: o.min_spend as number | undefined, max_reward: o.max_reward as number | undefined,
+  });
+  return { merchant: c.merchant, title: c.title, kind: c.kind, amount: c.amount, min_spend: c.min_spend, max_reward: c.max_reward, expires_on: c.expires_on, activation_required: c.activation_required };
+}
 
 /** `proposed` is an optional object (or its JSON text) with a small whitelist of keys; stored as normalised JSON text. */
 export function parseProposed(v: unknown): string {
@@ -47,7 +116,7 @@ export function parseProposed(v: unknown): string {
   }
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return bad("proposed must be a JSON object.");
   const o = obj as Record<string, unknown>;
-  const out: Record<string, string | number> = {};
+  const out: Record<string, unknown> = {};
   for (const k of Object.keys(o)) {
     const x = o[k];
     if (x === undefined || x === null || x === "") continue;
@@ -72,8 +141,17 @@ export function parseProposed(v: unknown): string {
       case "url":
         out.url = httpsUrl(x, "proposed.url", EXTRA_LIMITS.url);
         break;
+      case "set":
+        out.set = parseSet(x);
+        break;
+      case "add_benefit":
+        out.add_benefit = parseAddBenefit(x);
+        break;
+      case "add_offer":
+        out.add_offer = parseAddOffer(x);
+        break;
       default:
-        bad(`proposed.${k.slice(0, 30)} is not an allowed field (use expires_on, title, description, reward_rate, url).`);
+        bad(`proposed.${k.slice(0, 30)} is not an allowed field (use expires_on, title, description, reward_rate, url, set, add_benefit, add_offer).`);
     }
   }
   if (!Object.keys(out).length) return "";
@@ -180,13 +258,28 @@ const toMine = (r: Row): MySuggestion => ({
   proposed: String(r.proposed ?? ""),
   status: (SUGGESTION_STATUSES as readonly string[]).includes(String(r.status)) ? (String(r.status) as SuggestionStatus) : "open",
   created_at: String(r.created_at ?? ""),
+  via_agent: String(r.via_agent ?? ""),
 });
+
+/** Kind/target rules for the structured payloads (docs/21): additions and `set` live on a catalog card. */
+function checkProposedShape(type: SuggestionTarget, kind: SuggestionKind, proposed: string): void {
+  let p: Record<string, unknown> = {};
+  try {
+    p = proposed ? (JSON.parse(proposed) as Record<string, unknown>) : {};
+  } catch { /* parseProposed produced it: cannot happen */ }
+  const hasAdd = "add_benefit" in p || "add_offer" in p;
+  if (kind === "add") {
+    if (type !== "card") bad('An addition ("add") is suggested on a catalog card: use target_type "card" and its card id.');
+    if (!hasAdd) bad('An addition needs proposed.add_benefit and/or proposed.add_offer.');
+  } else if (hasAdd) bad('proposed.add_benefit / proposed.add_offer need kind "add".');
+  if ("set" in p && (type !== "card" || kind !== "change")) bad('proposed.set needs target_type "card" and kind "change".');
+}
 
 /**
  * Create (or update) the caller's suggestion for a (target, kind).
  * A repeat while open updates message/proposed; a repeat after a rejection re-opens it; accepted/applied ones stay as they are.
  */
-export async function createSuggestion(email: string, body: Record<string, unknown>) {
+export async function createSuggestion(email: string, body: Record<string, unknown>, opts: { viaAgent?: string } = {}) {
   const type = asTarget(body.target_type);
   const kind = asKind(body.kind);
   const targetId = targetIdOf(type, body.target_id);
@@ -197,6 +290,8 @@ export async function createSuggestion(email: string, body: Record<string, unkno
   const message = publicText(raw, "Message", EXTRA_LIMITS.message);
   if (!message) bad("message is required.");
   const proposed = parseProposed(body.proposed);
+  const viaAgent = cleanText(opts.viaAgent ?? "", AGENT_LIMITS.nameMax);
+  checkProposedShape(type, kind, proposed);
 
   await initDb();
   const db = getDb();
@@ -205,8 +300,15 @@ export async function createSuggestion(email: string, body: Record<string, unkno
 
   const find = async () =>
     (await db.execute({ sql: "SELECT * FROM suggestions WHERE target_type=? AND target_id IS ? AND kind=? AND reporter_hash=? LIMIT 1", args: [type, targetId, kind, hash] })).rows[0] as unknown as Row | undefined;
+  // people: 20 / 24 h (their own, non-agent suggestions); one agent token (by name): 30 / 24 h
   const overLimit = async () =>
-    Number(((await db.execute({ sql: "SELECT COUNT(*) n FROM suggestions WHERE reporter_hash=? AND created_at >= datetime('now','-1 day')", args: [hash] })).rows[0] as unknown as { n: number }).n) >= SUGGESTION_USER_LIMIT_PER_DAY;
+    Number(
+      ((await db.execute(
+        viaAgent
+          ? { sql: "SELECT COUNT(*) n FROM suggestions WHERE reporter_hash=? AND via_agent=? AND created_at >= datetime('now','-1 day')", args: [hash, viaAgent] }
+          : { sql: "SELECT COUNT(*) n FROM suggestions WHERE reporter_hash=? AND via_agent='' AND created_at >= datetime('now','-1 day')", args: [hash] }
+      )).rows[0] as unknown as { n: number }).n
+    ) >= (viaAgent ? AGENT_LIMITS.suggestionsPerDay : SUGGESTION_USER_LIMIT_PER_DAY);
   const limited = () => new ApiError(429, "You are sending suggestions too quickly. Try again later.");
 
   let row = await find();
@@ -214,24 +316,25 @@ export async function createSuggestion(email: string, body: Record<string, unkno
   if (!row) {
     if (await overLimit()) throw limited();
     const ins = await db.execute({
-      sql: "INSERT OR IGNORE INTO suggestions (target_type, target_id, card_id, kind, message, proposed, reporter_hash) VALUES (?,?,?,?,?,?,?)",
-      args: [type, targetId, card_id, kind, message, proposed, hash],
+      sql: "INSERT OR IGNORE INTO suggestions (target_type, target_id, card_id, kind, message, proposed, reporter_hash, via_agent) VALUES (?,?,?,?,?,?,?,?)",
+      args: [type, targetId, card_id, kind, message, proposed, hash, viaAgent],
     });
     created = ins.rowsAffected > 0;
     row = await find();
     if (!created && row && String(row.status) === "open") {
       // lost a race with ourselves: behave like a repeat
-      await db.execute({ sql: "UPDATE suggestions SET message=?, proposed=? WHERE id=?", args: [message, proposed, Number(row.id)] });
+      await db.execute({ sql: "UPDATE suggestions SET message=?, proposed=?, via_agent=? WHERE id=?", args: [message, proposed, viaAgent, Number(row.id)] });
       row = await find();
     }
   } else if (String(row.status) === "open") {
-    await db.execute({ sql: "UPDATE suggestions SET message=?, proposed=?, card_id=? WHERE id=?", args: [message, proposed, card_id, Number(row.id)] });
+    await db.execute({ sql: "UPDATE suggestions SET message=?, proposed=?, card_id=?, via_agent=? WHERE id=?", args: [message, proposed, card_id, viaAgent, Number(row.id)] });
     row = await find();
-  } else if (String(row.status) === "rejected") {
+  } else if (String(row.status) === "rejected" || (kind === "add" && (String(row.status) === "accepted" || String(row.status) === "applied"))) {
+    // a new addition on the same card after the previous one was decided re-opens the slot (an applied one already took effect)
     if (await overLimit()) throw limited();
     await db.execute({
-      sql: "UPDATE suggestions SET message=?, proposed=?, card_id=?, status='open', admin_note='', resolved_at='', created_at=datetime('now') WHERE id=?",
-      args: [message, proposed, card_id, Number(row.id)],
+      sql: "UPDATE suggestions SET message=?, proposed=?, card_id=?, via_agent=?, status='open', admin_note='', resolved_at='', created_at=datetime('now') WHERE id=?",
+      args: [message, proposed, card_id, viaAgent, Number(row.id)],
     });
     row = await find();
     created = true;
@@ -322,13 +425,13 @@ export async function adminListSuggestions(f: AdminSuggestionFilters): Promise<{
     await db.execute({
       sql: `SELECT s.target_type, s.target_id, s.kind, COUNT(DISTINCT s.reporter_hash) reports, MIN(s.created_at) first_at, MAX(s.created_at) last_at,
               MAX(s.id) max_id, MAX(CASE WHEN s.status='open' THEN s.id END) open_id, MAX(s.card_id) card_id
-            FROM suggestions s${W.sql} GROUP BY s.target_type, COALESCE(s.target_id,0), s.kind
+            FROM suggestions s${W.sql} GROUP BY s.target_type, COALESCE(s.target_id,0), s.kind, CASE WHEN s.kind='add' THEN s.id ELSE 0 END
             ORDER BY (open_id IS NOT NULL) DESC, reports DESC, last_at DESC, max_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       args: W.args,
     })
   ).rows as unknown as Row[];
   const total = Number(
-    ((await db.execute({ sql: `SELECT COUNT(*) n FROM (SELECT 1 FROM suggestions s${W.sql} GROUP BY s.target_type, COALESCE(s.target_id,0), s.kind)`, args: W.args })).rows[0] as unknown as { n: number }).n
+    ((await db.execute({ sql: `SELECT COUNT(*) n FROM (SELECT 1 FROM suggestions s${W.sql} GROUP BY s.target_type, COALESCE(s.target_id,0), s.kind, CASE WHEN s.kind='add' THEN s.id ELSE 0 END)`, args: W.args })).rows[0] as unknown as { n: number }).n
   );
   if (!groups.length) return { suggestions: [], total, page, pageSize };
 
@@ -340,17 +443,19 @@ export async function adminListSuggestions(f: AdminSuggestionFilters): Promise<{
   // messages of the groups on this page (same status filter, newest first)
   const statusPart = W.sql.includes("s.status=?") ? " AND s.status=?" : "";
   const statusArg = statusPart ? [W.args[0] as Arg] : [];
-  const gcond = groups.map(() => "(s.target_type=? AND s.target_id IS ? AND s.kind=?)").join(" OR ");
-  const gargs: Arg[] = groups.flatMap((g) => [String(g.target_type), g.target_id === null || g.target_id === undefined ? null : Number(g.target_id), String(g.kind)]);
+  // additions are one group per suggestion (each carries its own payload); the rest group by (target, kind)
+  const gcond = groups.map((g) => (String(g.kind) === "add" ? "(s.id=?)" : "(s.target_type=? AND s.target_id IS ? AND s.kind=?)")).join(" OR ");
+  const gargs: Arg[] = groups.flatMap((g): Arg[] => (String(g.kind) === "add" ? [Number(g.max_id)] : [String(g.target_type), g.target_id === null || g.target_id === undefined ? null : Number(g.target_id), String(g.kind)]));
   const msgs = (
     await db.execute({
-      sql: `SELECT s.id, s.target_type, s.target_id, s.kind, s.message, s.proposed, s.status, s.created_at FROM suggestions s WHERE (${gcond})${statusPart} ORDER BY s.id DESC LIMIT 2000`,
+      sql: `SELECT s.id, s.target_type, s.target_id, s.kind, s.message, s.proposed, s.status, s.created_at, s.via_agent FROM suggestions s WHERE (${gcond})${statusPart} ORDER BY s.id DESC LIMIT 2000`,
       args: [...gargs, ...statusArg],
     })
   ).rows as unknown as Row[];
   const gk = (t: unknown, id: unknown, k: unknown) => `${t}:${id === null || id === undefined ? 0 : Number(id)}:${k}`;
   const byGroup = new Map<string, Row[]>();
-  for (const m of msgs) (byGroup.get(gk(m.target_type, m.target_id, m.kind)) ?? byGroup.set(gk(m.target_type, m.target_id, m.kind), []).get(gk(m.target_type, m.target_id, m.kind))!).push(m);
+  const keyOf = (m: Row) => (String(m.kind) === "add" ? `add#${Number(m.id)}` : gk(m.target_type, m.target_id, m.kind));
+  for (const m of msgs) (byGroup.get(keyOf(m)) ?? byGroup.set(keyOf(m), []).get(keyOf(m))!).push(m);
 
   const infos = await targetInfos(groups.map((g) => ({ type: String(g.target_type) as SuggestionTarget, id: g.target_id === null ? null : Number(g.target_id) })));
   const cardIds = [...new Set(groups.map((g) => (g.card_id === null || g.card_id === undefined ? null : Number(g.card_id))).filter((x): x is number => x !== null))];
@@ -362,7 +467,7 @@ export async function adminListSuggestions(f: AdminSuggestionFilters): Promise<{
   const suggestions = groups.map((g): AdminSuggestionGroup => {
     const type = String(g.target_type) as SuggestionTarget;
     const tid = g.target_id === null || g.target_id === undefined ? null : Number(g.target_id);
-    const list = byGroup.get(gk(type, tid, g.kind)) ?? [];
+    const list = byGroup.get(String(g.kind) === "add" ? `add#${Number(g.max_id)}` : gk(type, tid, g.kind)) ?? [];
     const info = infos.get(`${type}:${tid ?? 0}`);
     const cardId = g.card_id === null || g.card_id === undefined ? info?.card_id ?? null : Number(g.card_id);
     const hasOpen = g.open_id !== null && g.open_id !== undefined;
@@ -387,7 +492,9 @@ export async function adminListSuggestions(f: AdminSuggestionFilters): Promise<{
         proposed: String(m.proposed ?? ""),
         status: String(m.status) as SuggestionStatus,
         created_at: String(m.created_at ?? ""),
+        via_agent: String(m.via_agent ?? ""),
       })),
+      via_agent: String(list.find((m) => String(m.via_agent ?? ""))?.via_agent ?? ""),
       proposed: proposed ? String(proposed) : "",
     };
   });
@@ -408,6 +515,40 @@ async function applyAction(row: Row, proposedText: string): Promise<string | nul
   if (id === null) return null;
   const removal = kind === "expired" || kind === "remove";
   const newExpiry = kind === "change" ? proposedExpiry(proposedText) : "";
+
+  if (type === "card" && kind === "add") {
+    // agent / community additions (docs/21): re-validated here, so a stored payload is never trusted
+    const p = JSON.parse(parseProposed(proposedText) || "{}") as { add_benefit?: Record<string, string | number>; add_offer?: Record<string, string | number> };
+    if (!(await db.execute({ sql: "SELECT id FROM cards WHERE id=? LIMIT 1", args: [id] })).rows[0]) throw gone();
+    const done: string[] = [];
+    if (p.add_benefit) {
+      const b = p.add_benefit;
+      await db.execute({
+        sql: "INSERT INTO card_benefits (card_id, category, merchant_place, reward_rate, reward_type, cap, description) VALUES (?,?,?,?,?,?,?)",
+        args: [id, b.category, b.merchant_place, b.reward_rate, b.reward_type, b.cap ?? "", b.description],
+      });
+      done.push("benefit.added");
+    }
+    if (p.add_offer) {
+      const o = p.add_offer;
+      const r = await adminCreateCommunityOffer(id, {
+        title: String(o.title), kind: String(o.kind), amount: Number(o.amount), merchant: String(o.merchant ?? ""), expires_on: String(o.expires_on ?? ""),
+        activation_required: Number(o.activation_required) || 0, min_spend: Number(o.min_spend) || 0, max_reward: Number(o.max_reward) || 0,
+      });
+      if (!r) throw gone();
+      done.push("offer.added");
+    }
+    return done.length ? done.join("+") : null;
+  }
+  if (type === "card" && kind === "change") {
+    const set = (JSON.parse(parseProposed(proposedText) || "{}") as { set?: Record<string, string | number> }).set;
+    if (set) {
+      const cols = SET_FIELDS.filter((k) => set[k] !== undefined); // fixed whitelist: names never come from the payload
+      const r = await db.execute({ sql: `UPDATE cards SET ${cols.map((k) => `${k}=?`).join(", ")} WHERE id=?`, args: [...cols.map((k) => set[k]), id] });
+      if (!r.rowsAffected) throw gone();
+      return "card.updated";
+    }
+  }
 
   if (type === "extra" && removal) {
     const ex = (await db.execute({ sql: "SELECT status FROM card_extras WHERE id=?", args: [id] })).rows[0];
@@ -461,9 +602,11 @@ export async function adminResolveSuggestion(id: number, body: Record<string, un
 
   let finalStatus: SuggestionStatus = status as SuggestionStatus;
   let applied: string | null = null;
+  const perRow = String(row.kind) === "add";
+  if (perRow && String(row.status) === "applied") throw new ApiError(409, "This addition was already applied.");
   if (apply) {
     let prop = String(row.proposed ?? "");
-    if (!prop) {
+    if (!prop && !perRow) {
       const other = (
         await db.execute({
           sql: "SELECT proposed FROM suggestions WHERE target_type=? AND target_id IS ? AND kind=? AND status='open' AND proposed<>'' ORDER BY id DESC LIMIT 1",
@@ -472,17 +615,32 @@ export async function adminResolveSuggestion(id: number, body: Record<string, un
       ).rows[0] as unknown as { proposed: string } | undefined;
       prop = other ? String(other.proposed) : "";
     }
-    applied = await applyAction(row, prop);
+    if (perRow) {
+      // an addition inserts rows: claim it atomically so a double click or two admins cannot apply it twice
+      const prev = String(row.status);
+      const claim = await db.execute({ sql: "UPDATE suggestions SET status='applied', resolved_at=datetime('now') WHERE id=? AND status<>'applied'", args: [id] });
+      if (!claim.rowsAffected) throw new ApiError(409, "This addition was already applied.");
+      try {
+        applied = await applyAction(row, prop);
+      } catch (e) {
+        await db.execute({ sql: "UPDATE suggestions SET status=?, resolved_at='' WHERE id=?", args: [prev, id] });
+        throw e;
+      }
+      if (!applied) await db.execute({ sql: "UPDATE suggestions SET status=?, resolved_at='' WHERE id=?", args: [prev, id] });
+    } else {
+      applied = await applyAction(row, prop);
+    }
     if (applied) finalStatus = "applied";
   }
 
   const setNote = note !== null ? ", admin_note=?" : "";
   const noteArg: Arg[] = note !== null ? [note] : [];
   const resolvedAt = finalStatus === "open" ? "''" : "datetime('now')";
+  // additions carry their own payload, so each is decided on its own; every other kind resolves its whole group
   const res = await db.execute({
     sql: `UPDATE suggestions SET status=?${setNote}, resolved_at=${resolvedAt}
-          WHERE id=? OR (status='open' AND target_type=? AND target_id IS ? AND kind=?)`,
-    args: [finalStatus, ...noteArg, id, String(row.target_type), row.target_id === null ? null : Number(row.target_id), String(row.kind)],
+          WHERE id=?${perRow ? "" : " OR (status='open' AND target_type=? AND target_id IS ? AND kind=?)"}`,
+    args: [finalStatus, ...noteArg, id, ...(perRow ? [] : [String(row.target_type), row.target_id === null ? null : Number(row.target_id), String(row.kind)])],
   });
   const after = (await db.execute({ sql: "SELECT * FROM suggestions WHERE id=?", args: [id] })).rows[0] as unknown as Row;
   return { suggestion: { ...toMine(after), admin_note: String(after.admin_note ?? ""), resolved_at: String(after.resolved_at ?? "") }, applied, resolved: res.rowsAffected };

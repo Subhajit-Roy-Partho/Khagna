@@ -95,3 +95,18 @@ compatibility. The grocery pipeline (`/api/crawl`) is the maintained path.
 ## `GET/POST /api/init`
 Creates schema (+migrations) and seeds demo stores/items/cards when empty.
 Hit once after first deploy; harmless to repeat.
+
+## Agent access (docs/21, docs/22)
+Bearer tokens (`Authorization: Bearer khg_...`) work **only** on the routes listed in `docs/22-agent-guide.md` (`GET /api/agent/spec` is the
+machine-readable list); every other route answers 403 to a token. Session-only management endpoints:
+
+| Route | What |
+|---|---|
+| `GET /api/account/agents` | the caller's tokens (never the secret/hash), `pending` proposal count, last 20 agent audit rows |
+| `POST /api/account/agents` `{name, scopes[], mode?, days?}` | create (max 5 active); the response has `secret` once |
+| `DELETE /api/account/agents/[id]` | revoke; its pending proposals expire |
+| `GET /api/account/agent-proposals?status=pending` | approval inbox |
+| `POST /api/account/agent-proposals/[id]` `{decision:"approve"\|"reject"}` | decide; approval replays the stored request through the real route (`status` approved / failed, `result`) |
+| `GET /api/agent/spec` | public JSON description of the agent API |
+
+Page: `/settings/agents` (Settings → Agent access).

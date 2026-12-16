@@ -71,11 +71,54 @@ export const EXTRAS_SCHEMA: string[] = [
     admin_note TEXT DEFAULT '',
     created_at TEXT DEFAULT (datetime('now')),
     resolved_at TEXT DEFAULT '',
+    via_agent TEXT DEFAULT '',
     UNIQUE(target_type, target_id, kind, reporter_hash)
   )`,
   "CREATE INDEX IF NOT EXISTS idx_sugg_status ON suggestions(status)",
   "CREATE INDEX IF NOT EXISTS idx_sugg_target ON suggestions(target_type, target_id)",
   "CREATE INDEX IF NOT EXISTS idx_sugg_reporter ON suggestions(reporter_hash, created_at)",
+];
+
+// ---------- Agent access: scoped tokens, rate counters, approval queue (docs/21) ----------
+export const AGENT_SCHEMA: string[] = [
+  `CREATE TABLE IF NOT EXISTS agent_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    mode TEXT DEFAULT 'propose',
+    expires_at TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    last_used_at TEXT DEFAULT '',
+    use_count INTEGER DEFAULT 0,
+    revoked_at TEXT DEFAULT ''
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_agent_tokens_user ON agent_tokens(user_email)",
+  "CREATE INDEX IF NOT EXISTS idx_agent_tokens_hash ON agent_tokens(token_hash)",
+  `CREATE TABLE IF NOT EXISTS agent_hits (
+    token_id INTEGER NOT NULL,
+    window TEXT NOT NULL,
+    n INTEGER DEFAULT 0,
+    PRIMARY KEY (token_id, window)
+  )`,
+  `CREATE TABLE IF NOT EXISTS agent_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    token_id INTEGER,
+    token_name TEXT DEFAULT '',
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    body TEXT DEFAULT '',
+    summary TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    result TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    decided_at TEXT DEFAULT ''
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_agent_prop_user ON agent_proposals(user_email, status)",
 ];
 
 export const SCHEMA_SQL = `
@@ -305,6 +348,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT DEFAULT (datetime('now'))
 );
 ${EXTRAS_SCHEMA.join(";\n")};
+${AGENT_SCHEMA.join(";\n")};
 `;
 
 // Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
@@ -407,6 +451,10 @@ export async function migrate() {
   }
   // Extras + suggestions tables for databases that predate them (idempotent; also run at boot above).
   await db.batch(EXTRAS_SCHEMA, "write");
+  await db.batch(AGENT_SCHEMA, "write");
+  // suggestions.via_agent (docs/21): the token name when a suggestion came from an agent
+  const scols = new Set((await db.execute("PRAGMA table_info(suggestions)")).rows.map((r) => String((r as unknown as Record<string, unknown>).name)));
+  if (!scols.has("via_agent")) await db.execute("ALTER TABLE suggestions ADD COLUMN via_agent TEXT DEFAULT ''");
   return true;
 }
 

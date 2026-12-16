@@ -25,7 +25,7 @@ export type ExtraExpiryState = "active" | "expiring" | "expired";
 export type ExtraBadge = "verified" | "unverified" | "reported";
 
 export const EXPIRING_DAYS = 14;
-export const EXTRA_LIMITS = { title: 120, description: 600, message: 1000, url: 300, merchant: 80, steps: 600, bank: 80, proposed: 500 } as const;
+export const EXTRA_LIMITS = { title: 120, description: 600, message: 1000, url: 300, merchant: 80, steps: 600, bank: 80, proposed: 2000 } as const;
 
 /** A signed-in user's own state for an extra. */
 export type ExtraState = { activated: boolean; activated_on: string; hidden: boolean };
@@ -72,7 +72,7 @@ export type Extra = {
 export const SUGGESTION_TARGETS = ["extra", "benefit", "signup", "offer", "card", "other"] as const;
 export type SuggestionTarget = (typeof SUGGESTION_TARGETS)[number];
 
-export const SUGGESTION_KINDS = ["change", "wrong", "expired", "remove", "other"] as const;
+export const SUGGESTION_KINDS = ["change", "wrong", "expired", "remove", "add", "other"] as const;
 export type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
 
 export const SUGGESTION_KIND_LABELS: Record<SuggestionKind, string> = {
@@ -80,6 +80,7 @@ export const SUGGESTION_KIND_LABELS: Record<SuggestionKind, string> = {
   expired: "Expired",
   remove: "Please remove",
   change: "Change",
+  add: "Addition",
   other: "Other",
 };
 
@@ -101,6 +102,8 @@ export type MySuggestion = {
   proposed: string;
   status: SuggestionStatus;
   created_at: string;
+  /** token name when the suggestion came from an agent ('' otherwise) */
+  via_agent?: string;
 };
 
 /** POST /api/suggestions response: `flags` = counts per kind, `flagged` = distinct people with any open suggestion on the target. */
@@ -124,7 +127,9 @@ export type AdminSuggestionGroup = {
   admin_note: string;
   first_at: string;
   last_at: string;
-  messages: { id: number; message: string; proposed: string; status: SuggestionStatus; created_at: string }[];
+  messages: { id: number; message: string; proposed: string; status: SuggestionStatus; created_at: string; via_agent: string }[];
+  /** name of the agent token behind the newest message that came from an agent ('' when none) */
+  via_agent: string;
   /** newest `proposed` JSON of the group ('' when none) */
   proposed: string;
 };

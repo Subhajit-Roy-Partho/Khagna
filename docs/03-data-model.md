@@ -91,3 +91,7 @@ else:
 ```
 
 The crawler itself always overwrites (`source='scraped'`), regardless of age.
+
+## Agent access tables (docs/21)
+`agent_tokens` (sha256 token hash, scopes, mode, expiry, revocation), `agent_hits` (per-token per-minute counters), `agent_proposals` (approval queue)
+and `suggestions.via_agent`. Defined in `AGENT_SCHEMA` / `migrate()` in `src/lib/db.ts`.

@@ -40,3 +40,10 @@ are known, else today + 90 days (`DEFAULT_ASSUMED_DAYS`), and set `bonus_deadlin
 `bonus.deadlineAssumed`). A typed date sets it to 0. The flag cannot be written by the client. An assumed date stays put on later edits
 and only follows `opened_on` when the catalog window is known. Export (yaml) omits an assumed deadline, so a re-import assumes it again.
 `GET /api/extras?mine=1` (docs/19) lists extra benefits for the wallet's cards.
+
+## Agent access (docs/21, docs/22)
+The wallet routes marked in `docs/22-agent-guide.md` also accept an agent token (`requireUser(req, scope)`): `GET` routes with `wallet:read`,
+`POST/PATCH/PUT` with `wallet:write` (applied directly or queued for approval depending on the token mode), `DELETE` always queued for the
+owner's approval. Ownership checks are unchanged (an agent only ever sees and changes the token owner's cards). `DELETE /api/wallet`
+(erase everything), `POST /api/wallet/import-local` and every route not listed in docs/22 are session only. The wallet page shows a card with pending
+proposals (`AgentInbox`).

@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/offers/community  { card_id, title, kind, amount, merchant?, expires_on?, activation_required?, min_spend?, max_reward? }
 export async function POST(req: NextRequest) {
-  const auth = await requireUser();
+  const auth = await requireUser(req, "suggest");
   if ("error" in auth) return auth.error;
   try {
     const b = await readJson(req);

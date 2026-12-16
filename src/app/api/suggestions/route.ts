@@ -20,10 +20,10 @@ export async function GET(req: NextRequest) {
 
 // POST /api/suggestions {target_type, target_id?, kind, message, proposed?}
 export async function POST(req: NextRequest) {
-  const auth = await requireUser();
+  const auth = await requireUser(req, "suggest");
   if ("error" in auth) return auth.error;
   try {
-    return jsonOk(await createSuggestion(auth.user.email, await readJsonBody(req, 10_000)));
+    return jsonOk(await createSuggestion(auth.user.email, await readJsonBody(req, 10_000), { viaAgent: auth.via === "session" ? "" : auth.tokenName }));
   } catch (e) {
     return failFrom(e, "suggestions.create");
   }
