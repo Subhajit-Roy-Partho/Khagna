@@ -2,6 +2,7 @@
 // libsql client (defaults to the app DB) so the SQL can be tested against a local
 // SQLite file. All SQL is parameterised. No auth here: the route handlers call
 // requireAdmin() first and write the audit_log rows.
+import { purgeStatements } from "./account-purge";
 import type { Client } from "@libsql/client";
 import { TXN_SCHEMA, getDb, initDb } from "./db";
 
@@ -223,23 +224,16 @@ export async function deleteUser(
   if (email === normEmail(actor)) return fail(409, "You cannot delete your own account here.");
   const cur = (await c.execute({ sql: "SELECT role FROM users WHERE lower(email)=? LIMIT 1", args: [email] })).rows[0] as unknown as Row | undefined;
   if (!cur) return fail(404, "User not found.");
-  const gone = "NOT EXISTS (SELECT 1 FROM users WHERE lower(email)=?)";
-  const own = "SELECT id FROM user_cards WHERE user_email=?";
+  const uid = Number((await c.execute({ sql: "SELECT id FROM users WHERE lower(email)=? LIMIT 1", args: [email] })).rows[0]?.id ?? 0) || null;
   await c.batch(TXN_SCHEMA, "write"); // labels / links / rules tables (idempotent; test databases may predate them)
+  const purge = purgeStatements(email, uid);
   const res = await c.batch(
     [
       {
         sql: `DELETE FROM users WHERE lower(email)=? AND (COALESCE(role,'user')<>'admin' OR (SELECT COUNT(*) FROM users WHERE role='admin') > 1)`,
         args: [email],
       },
-      { sql: `DELETE FROM card_transactions WHERE user_email=? AND ${gone}`, args: [email, email] },
-      { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${own}) AND ${gone}`, args: [email, email] },
-      { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${own}) AND ${gone}`, args: [email, email] },
-      { sql: `DELETE FROM user_cards WHERE user_email=? AND ${gone}`, args: [email, email] },
-      // transaction labels (links go by label ownership: the transactions are already gone) and rules
-      { sql: `DELETE FROM txn_label_links WHERE label_id IN (SELECT id FROM txn_labels WHERE user_email=?) AND ${gone}`, args: [email, email] },
-      { sql: `DELETE FROM txn_labels WHERE user_email=? AND ${gone}`, args: [email, email] },
-      { sql: `DELETE FROM txn_rules WHERE user_email=? AND ${gone}`, args: [email, email] },
+      ...purge,
     ],
     "write"
   );
@@ -247,7 +241,7 @@ export async function deleteUser(
   return {
     ok: true,
     email,
-    removed: { transactions: res[1].rowsAffected, offers: res[2].rowsAffected, benefits: res[3].rowsAffected, cards: res[4].rowsAffected },
+    removed: { transactions: res[3].rowsAffected, offers: res[4].rowsAffected, benefits: res[5].rowsAffected, cards: res[6].rowsAffected },
   };
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import AccountSecurity from "@/components/wallet/AccountSecurity";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { signOut, useSession } from "next-auth/react";
@@ -157,6 +158,8 @@ export default function SettingsPage() {
             </div>
           )}
         </section>
+
+        {u?.email && <AccountSecurity email={u.email} />}
 
         <section className="surface surface-pad">
           <div className="flex items-start gap-3">
