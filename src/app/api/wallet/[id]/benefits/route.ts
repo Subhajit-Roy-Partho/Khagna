@@ -14,7 +14,7 @@ async function own(ctx: Ctx, email: string) {
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const { id, card } = await own(ctx, auth.user.email);
     if (!card) return NextResponse.json({ ok: false, error: "Card not found." }, { status: 404 });
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const { id, card } = await own(ctx, auth.user.email);
     if (!card) return NextResponse.json({ ok: false, error: "Card not found." }, { status: 404 });

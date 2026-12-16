@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 const MAX_CARDS = 100;
 
 // GET /api/wallet -> the caller's cards + summary
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     const cards = await listWalletCards(auth.user.email);
     return NextResponse.json({ ok: true, cards, summary: summarizeWallet(cards, await openOfferValue(auth.user.email)) });
@@ -24,7 +24,7 @@ export async function GET() {
 // POST /api/wallet {card_id} | {custom:{name,bank,annual_fee,benefits?}} + optional fields
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();

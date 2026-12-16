@@ -22,6 +22,8 @@ Welcome to the Khagna docs. Start here, then go deeper as needed.
 | [16 — Offers capture guide](16-offers-extraction-guide.md) | Safe ways to capture your offers (read the terms warning) |
 | [17 — Data sources](17-data-sources.md) | Plaid, aggregators, issuer APIs, CFPB 1033, export formats, terms |
 | [18 — Sign-up bonuses](18-signup-bonuses.md) | Catalog bonuses, tracking, progress |
+| [21 — Agent access](21-agent-access.md) | Scoped tokens, approval queue, replay, rate limit, threat model |
+| [22 — Agent guide](22-agent-guide.md) | Copy-paste guide for an AI assistant or script (auth, routes, suggestions) |
 
 **Fastest paths:**
 - *Just want to run it?* → README.md, then `06-deployment.md`.

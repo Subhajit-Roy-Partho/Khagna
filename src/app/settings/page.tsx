@@ -5,7 +5,7 @@ import { signOut, useSession } from "next-auth/react";
 import { clearPrivateLocalData } from "@/lib/local-private";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, CreditCard, LogIn, LogOut, MapPin, RotateCcw, Trash2, User } from "lucide-react";
+import { ArrowRight, Bot, CreditCard, LogIn, LogOut, MapPin, RotateCcw, Trash2, User } from "lucide-react";
 import { CITIES, CITY_COORDS } from "@/lib/units";
 import { loadLoc, saveLoc, clearLoc } from "@/lib/location-pref";
 import { getOwned, getOwnedOnly, setOwnedOnly } from "@/lib/owned-cards";
@@ -218,6 +218,23 @@ export default function SettingsPage() {
             </div>
           </div>
         </section>
+
+        {u && (
+          <section className="surface surface-pad lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="icon-tile shrink-0"><Bot size={16} aria-hidden /></span>
+                <div className="min-w-0">
+                  <h2 className="section-title">Agent access</h2>
+                  <p className="mt-0.5 text-sm text-ink-mute">Let an AI assistant or script read or update your wallet, with scopes, expiry and an approval inbox.</p>
+                </div>
+              </div>
+              <Link href="/settings/agents" className="btn btn-secondary btn-sm">
+                Manage <ArrowRight size={14} aria-hidden />
+              </Link>
+            </div>
+          </section>
+        )}
       </div>
     </motion.div>
   );

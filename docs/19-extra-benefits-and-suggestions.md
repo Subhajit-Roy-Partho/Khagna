@@ -173,3 +173,6 @@ Shared components: `src/components/extras/` (`ExtraCard`, `ExtrasSection`, `AddE
 - Wallet extras use the `for_wallet_cards` field to name the wallet cards an extra applies to. Finder: one `GET /api/extras` after the cards render; a card or bank match gives the "Extras" pill.
 - Sheets (not modals) are used for add and suggest; the admin confirm dialogs keep the existing admin `ConfirmDialog`.
 - Known limits: the wallet "Extra benefits" is a section below the card list (not a separate tab); the activate switch only appears for extras that require activation.
+
+## Agent additions (docs/21)
+`kind` also accepts `add`; `proposed` (now up to 2000 characters) also accepts `add_benefit`, `add_offer` and `set`, and suggestions carry `via_agent`. See docs/21 and docs/09.

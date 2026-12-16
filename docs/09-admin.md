@@ -52,6 +52,15 @@ All return `{ ok, ... }`; errors are `401` (signed out), `403` `Admin access req
 
 Shared-catalog writes elsewhere are admin-only too: `POST`/`PATCH /api/cards` (GET stays public), `POST /api/seed-usa-cards`, `POST /api/crawl`, `POST /api/scrape` (and therefore `GET /api/scrape`, which calls the POST logic). The weekly Vercel cron uses `GET /api/crawl?run=1...` and is unchanged.
 
+## Suggestions from agents (docs/21)
+
+Suggestions sent through an agent token carry `via_agent` (the token name) and show a **via agent** badge. Kind `add` (on a catalog `card`)
+holds `proposed.add_benefit` and/or `proposed.add_offer`: each addition is its own group; **Apply** inserts a `card_benefits` row and/or an
+unverified `community_offers` row (both re-validated at apply time) and marks only that suggestion `applied` (a second apply answers 409).
+Kind `change` on a `card` with `proposed.set` (only `annual_fee`, `rating`, `apply_url`, `customer_care`, `bank_website`) updates the catalog card.
+Audit actions of agents appear as `agent:<token name>:<METHOD path>` (and `agent-proposal.*`, `agent-token.*`). Agent tokens can never reach `/api/admin/*`
+and never carry admin rights (an admin's agent creates unverified community content only).
+
 ## Security notes
 
 - Every handler starts with `requireAdmin()`; SQL is parameterised; input is length- and range-bounded.

@@ -16,7 +16,7 @@ const csvCell = (v: unknown) => {
 // GET /api/wallet/export?format=json|csv|yaml : everything Khagna stores about the caller's wallet.
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();

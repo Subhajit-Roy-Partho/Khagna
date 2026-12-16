@@ -14,8 +14,8 @@ class BadRequest extends Error {}
 
 const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status });
 
-async function authorize(ctx: Ctx): Promise<{ email: string; cardId: number } | { error: Response }> {
-  const auth = await requireUser();
+async function authorize(req: NextRequest, ctx: Ctx, scope: "wallet:read" | "wallet:write"): Promise<{ email: string; cardId: number } | { error: Response }> {
+  const auth = await requireUser(req, scope);
   if ("error" in auth) return { error: auth.error };
   const cardId = Number((await ctx.params).id);
   if (!Number.isInteger(cardId) || cardId <= 0) return { error: fail(400, "Invalid card id.") };
@@ -49,7 +49,7 @@ function intParam(v: string | null, def: number, min: number, max: number): numb
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const a = await authorize(ctx);
+    const a = await authorize(req, ctx, "wallet:read");
     if ("error" in a) return a.error;
     const sp = req.nextUrl.searchParams;
     const from = sp.get("from") || "";
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const a = await authorize(ctx);
+    const a = await authorize(req, ctx, "wallet:write");
     if ("error" in a) return a.error;
     const text = await req.text();
     if (text.length > MAX_BODY) return fail(413, "Request is too large. Import at most 1000 rows at a time.");
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
-    const a = await authorize(ctx);
+    const a = await authorize(req, ctx, "wallet:write");
     if ("error" in a) return a.error;
     const sp = req.nextUrl.searchParams;
     const db = getDb();

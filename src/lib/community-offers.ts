@@ -103,6 +103,10 @@ type Clean = {
 };
 
 /** Validate and normalise caller input. Throws ValidationError. */
+export function cleanOfferInput(o: SubmitInput): Clean {
+  return cleanInput(o);
+}
+
 function cleanInput(o: SubmitInput): Clean {
   if (!o || typeof o !== "object") throw new ValidationError("Offer is required.");
   const title = publicText(o.title, "Title", 120);
@@ -374,6 +378,23 @@ export async function adminModerate(id: number, status: unknown, note: unknown):
   }
   const r = await getDb().execute({ sql: `UPDATE community_offers SET ${sets.join(", ")} WHERE id=?`, args: [...args, oid] });
   return r.rowsAffected ? getOne(oid) : null;
+}
+
+/** Admin apply of an agent's `add_offer` suggestion: an unverified row (no reporter attached). Idempotent on the fingerprint. */
+export async function adminCreateCommunityOffer(cardCatalogId: number, o: SubmitInput): Promise<{ id: number; is_new: boolean } | null> {
+  const cardId = posInt(cardCatalogId);
+  if (!cardId) throw new ValidationError("card_id required.");
+  const c = cleanInput(o);
+  await initDb();
+  const db = getDb();
+  if (!(await db.execute({ sql: "SELECT id FROM cards WHERE id=? LIMIT 1", args: [cardId] })).rows.length) return null;
+  const ins = await db.execute({
+    sql: `INSERT OR IGNORE INTO community_offers (card_id, merchant_key, merchant, title, kind, amount, min_spend, max_reward, expires_on, activation_required, fingerprint)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    args: [cardId, c.merchant_key, c.merchant, c.title, c.kind, c.amount, c.min_spend, c.max_reward, c.expires_on, c.activation_required, c.fingerprint],
+  });
+  const row = (await db.execute({ sql: "SELECT id FROM community_offers WHERE card_id=? AND merchant_key=? AND fingerprint=?", args: [cardId, c.merchant_key, c.fingerprint] })).rows[0] as unknown as { id: number };
+  return { id: Number(row.id), is_new: ins.rowsAffected > 0 };
 }
 
 export async function adminDeleteCommunityOffer(id: number): Promise<boolean> {

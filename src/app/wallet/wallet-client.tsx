@@ -15,6 +15,7 @@ import ImportSheet from "@/components/wallet/ImportSheet";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
 import InsightsPanel from "@/components/wallet/InsightsPanel";
+import AgentInbox from "@/components/agents/AgentInbox";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
 import { UpcomingPanel } from "@/components/wallet/Upcoming";
 import { fetchDeadlines, publishCounts } from "@/components/wallet/deadlines-client";
@@ -193,6 +194,7 @@ function WalletView() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Header onAdd={() => setAddOpen(true)} onImport={() => setImportOpen(true)} />
       <NoticeBar notice={notice} onClose={clear} />
+      <AgentInbox compact onApplied={() => void load()} />
 
       {showImport && (
         <div className="surface surface-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
