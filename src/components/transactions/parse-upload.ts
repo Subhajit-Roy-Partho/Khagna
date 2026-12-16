@@ -69,7 +69,7 @@ export function parseCsvText(text: string, fileName: string, kind: Kind = "csv",
   let src = text;
   // pasted spreadsheet cells are tab separated: re-quote them as CSV
   if (kind === "paste" && src.includes("\t")) {
-    src = src.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split("\t").map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+    src = src.split(/\r?\n/).filter((l) => l.trim()).map((l) => (l.includes("\t") ? l.split("\t").map((c) => `"${c.replace(/"/g, '""')}"`).join(",") : l)).join("\n");
   }
   const a = analyzeCsv(src);
   if (!a.rows.length) return fail(kind, "CSV", fileName, text, "No data rows found. Each row needs a date, a description and an amount.");
@@ -80,7 +80,7 @@ export function parseCsvText(text: string, fileName: string, kind: Kind = "csv",
   const conv = csvRows(csv);
   const notes: string[] = [];
   if (a.format.confidence < 0.5) notes.push("Columns were guessed. Check the mapping below.");
-  return { kind, label: kind === "paste" ? `Pasted rows (${a.format.name})` : `CSV (${a.format.name})`, fileName, ...conv, notes, csv, text };
+  return { kind, label: kind === "paste" ? (a.format.headerless ? "Pasted rows" : `Pasted rows (${a.format.name})`) : `CSV (${a.format.name})`, fileName, ...conv, notes, csv, text };
 }
 
 export function parseOfxText(text: string, fileName: string, sign: SignMode): Parsed {

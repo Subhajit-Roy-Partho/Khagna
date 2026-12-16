@@ -39,7 +39,7 @@ export default function FilterBar({
         <input type="search" className="input !mt-0 !pl-9" placeholder="Search merchant or note" aria-label="Search merchant or note" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <div role="group" aria-label="Date range" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Date range" className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0">
         {RANGES.map((r) => (
           <button key={r.id} type="button" className="chip !px-3" aria-pressed={filters.range === r.id} onClick={() => set({ range: r.id, ...rangeDates(r.id) })}>{r.label}</button>
         ))}

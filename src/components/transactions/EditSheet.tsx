@@ -82,7 +82,7 @@ export default function EditSheet({
       }
     >
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="field-label" htmlFor={`${id}-date`}>Date</label>
             <input id={`${id}-date`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -124,7 +124,7 @@ export default function EditSheet({
           )}
         </div>
         {err && <p className="notice notice-error" role="alert">{err}</p>}
-        <button type="submit" className="sr-only" tabIndex={-1}>Save</button>
+        <button type="submit" className="sr-only" tabIndex={-1} aria-hidden>Save</button>
       </form>
     </Sheet>
   );

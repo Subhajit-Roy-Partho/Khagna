@@ -20,7 +20,7 @@ export function shortDay(iso: string): string {
 }
 export function monthLabel(ym: string, withYear = false): string {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-US", withYear ? { month: "short", year: "2-digit" } : { month: "short" });
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", withYear ? { month: "long", year: "numeric" } : { month: "short" });
 }
 
 export type RangeId = Filters["range"];

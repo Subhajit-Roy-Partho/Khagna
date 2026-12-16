@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, FileUp, ClipboardPaste } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileUp, ClipboardPaste } from "lucide-react";
 import Sheet from "@/components/wallet/Sheet";
 import { api } from "@/components/wallet/wallet-utils";
 import type { CsvMapping } from "@/lib/txn-csv";
@@ -166,7 +166,7 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="badge badge-brand"><FileUp size={12} aria-hidden /> {parsed.label}</span>
-            <span className="text-ink-mute">{parsed.fileName || "pasted"} · {rows.length.toLocaleString("en-US")} rows{parsed.skipped ? `, ${parsed.skipped} unreadable skipped` : ""}</span>
+            <span className="text-ink-mute">{parsed.fileName || "pasted"} · {rows.length.toLocaleString("en-US")} row{rows.length === 1 ? "" : "s"}{parsed.skipped ? `, ${parsed.skipped} unreadable skipped` : ""}</span>
           </div>
           {parsed.notes.map((n) => <p key={n} className="text-xs text-ink-mute">{n}</p>)}
           {parsed.accounts && parsed.accounts.length > 0 && (
@@ -196,10 +196,18 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
             </div>
           )}
 
+          <div>
+            <label className="field-label" htmlFor={`${id}-card`}>Card for rows without a matching card</label>
+            <select id={`${id}-card`} className="input" value={dflt} onChange={(e) => setDflt(e.target.value)}>
+              <option value="">None (skip those rows)</option>
+              {cards.map((c) => <option key={c.id} value={c.id}>{c.display_name}{c.last4 ? ` ${c.last4}` : ""}</option>)}
+            </select>
+          </div>
+
           {csv && (
             <div className="space-y-3">
-              <details className="rounded-xl border border-line p-3" open={parsed.notes.length > 0}>
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Columns and signs</summary>
+              <details className="group rounded-xl border border-line px-3 group-open:pb-3" open={parsed.notes.length > 0}>
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium">Columns and signs<ChevronDown size={16} aria-hidden className="text-ink-mute transition-transform group-open:rotate-180" /></summary>
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                   {colSelect("Date", "date")}{colSelect("Description", "description")}{colSelect("Amount", "amount")}{colSelect("Debit", "debit")}{colSelect("Credit", "credit")}
                 </div>
@@ -216,14 +224,6 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
             </div>
           )}
 
-          <div>
-            <label className="field-label" htmlFor={`${id}-card`}>Card for rows without a matching card</label>
-            <select id={`${id}-card`} className="input" value={dflt} onChange={(e) => setDflt(e.target.value)}>
-              <option value="">None (skip those rows)</option>
-              {cards.map((c) => <option key={c.id} value={c.id}>{c.display_name}{c.last4 ? ` ${c.last4}` : ""}</option>)}
-            </select>
-          </div>
-
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-live="polite">
             {[
               { l: "New", v: dry ? dry.added : null },
@@ -239,33 +239,30 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
           </dl>
           {dryErr && <p className="notice notice-error" role="alert">{dryErr}</p>}
           {dry && dry.unmatched > 0 && (
-            <p className="notice flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /><span>{dry.unmatched} row{dry.unmatched === 1 ? "" : "s"} do not match a card{dry.unmatchedNames.length ? ` (${dry.unmatchedNames.join(", ")})` : ""} and will be skipped. Pick a card above to import them there, or add the missing card to your wallet first.</span></p>
+            <p className="notice flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /><span>{dry.unmatched} row{dry.unmatched === 1 ? " does" : "s do"} not match a card{dry.unmatchedNames.length ? ` (${dry.unmatchedNames.join(", ")})` : ""} and will be skipped. Pick a card above to import them there, or add the missing card to your wallet first.</span></p>
           )}
 
           {dry && (
-            <div className="max-w-full overflow-x-auto">
-              <table className="w-full text-sm">
-                <caption className="eyebrow pb-1 text-left">First {dry.preview.length} rows as they will be imported</caption>
-                <thead><tr className="text-left text-ink-mute"><th scope="col" className="py-1 pr-3 font-medium">Date</th><th scope="col" className="py-1 pr-3 font-medium">Merchant</th><th scope="col" className="py-1 pr-3 text-right font-medium">Amount</th><th scope="col" className="py-1 font-medium">Card and rules</th></tr></thead>
-                <tbody className="divide-y divide-line">
-                  {dry.preview.map((r) => (
-                    <tr key={r.row} className={r.duplicate ? "text-ink-mute" : ""}>
-                      <td className="tnum whitespace-nowrap py-1.5 pr-3">{r.posted_on}</td>
-                      <td className="max-w-[11rem] truncate py-1.5 pr-3">{r.merchant}</td>
-                      <td className={`tnum whitespace-nowrap py-1.5 pr-3 text-right ${r.amount < 0 ? "text-brand-strong" : ""}`}>{money(r.amount)}</td>
-                      <td className="py-1.5">
-                        <span className="flex flex-wrap gap-1">
-                          {r.duplicate && <span className="badge badge-amber">Duplicate</span>}
-                          {r.user_card_id ? <span className="badge max-w-[8rem] truncate">{r.card_name}</span> : <span className="badge badge-amber">No card</span>}
-                          {r.category && <span className="badge badge-brand">{catLabel(r.category)}</span>}
-                          {r.labels.map((l) => <span key={l} className="badge badge-blue">{l}</span>)}
-                          {r.excluded ? <span className="badge badge-red">Excluded</span> : null}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div>
+              <h3 className="eyebrow pb-1">First {dry.preview.length} rows as they will be imported</h3>
+              <ul className="divide-y divide-line rounded-xl border border-line">
+                {dry.preview.map((r) => (
+                  <li key={r.row} className={`px-3 py-2 ${r.duplicate ? "bg-slate-50 text-ink-mute" : ""}`}>
+                    <p className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 truncate font-medium">{r.merchant}</span>
+                      <span className={`tnum shrink-0 ${r.amount < 0 ? "text-brand-strong" : ""}`}>{money(r.amount)}</span>
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-ink-mute">
+                      <span className="tnum">{r.posted_on}</span>
+                      {r.duplicate && <span className="badge badge-amber">Duplicate</span>}
+                      {r.user_card_id ? <span className="badge max-w-[10rem] truncate">{r.card_name}</span> : <span className="badge badge-amber">No card</span>}
+                      {r.category && <span className="badge badge-brand">{catLabel(r.category)}</span>}
+                      {r.labels.map((l) => <span key={l} className="badge badge-blue">{l}</span>)}
+                      {r.excluded ? <span className="badge badge-red">Excluded</span> : null}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {err && <p className="notice notice-error" role="alert">{err}</p>}

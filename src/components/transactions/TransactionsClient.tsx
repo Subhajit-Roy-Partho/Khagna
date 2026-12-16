@@ -72,6 +72,8 @@ function Head({ children }: { children?: React.ReactNode }) {
 }
 
 function TransactionsView({ initial }: { initial: Initial }) {
+  // Next keeps the old scroll offset when the new page's first element is already in view; start at the top
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, []);
   const [filters, setFilters] = useState<Filters>(() => initialFilters(initial));
   const { cards } = useWalletCards();
   const [labels, setLabels] = useState<LabelInfo[]>([]);

@@ -53,6 +53,8 @@ function Title({ right }: { right?: ReactNode }) {
 }
 
 function AnalysisView() {
+  // Next keeps the old scroll offset when the new page's first element is already in view; start at the top
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, []);
   const [range, setRange] = useState<RangeId>("12m");
   const [custom, setCustom] = useState(() => rangeOf("12m"));
   const [card, setCard] = useState("");
@@ -211,6 +213,7 @@ function stackData(a: Analysis) {
 }
 
 function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: string }) {
+  const [allAnom, setAllAnom] = useState(false);
   const stack = useMemo(() => stackData(a), [a]);
   const colorOf = (k: string) => stack.keys.find((s) => s.key === k)?.color ?? OTHER_COLOR;
   const t = a.totals;
@@ -346,7 +349,7 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
             : table ? <DataTable caption="Anomalies" cols={["Type", "Merchant", "Date", "Amount"]} rows={a.anomalies.map((x) => [x.kind === "duplicate" ? "Possible duplicate" : "Unusually large", x.merchant, shortDay(x.posted_on), usd2.format(x.amount)])} />
             : (
               <ul className="divide-y divide-line">
-                {a.anomalies.map((x) => {
+                {a.anomalies.slice(0, allAnom ? 50 : 6).map((x) => {
                   const dup = x.kind === "duplicate";
                   return (
                     <li key={`${x.kind}-${x.txn_id}`} className="py-2.5">
@@ -361,6 +364,9 @@ function Report({ a, table, txHref }: { a: Analysis; table: boolean; txHref: str
                 })}
               </ul>
             )}
+          {!table && a.anomalies.length > 6 && (
+            <button type="button" className="btn btn-secondary btn-sm" aria-expanded={allAnom} onClick={() => setAllAnom(!allAnom)}>{allAnom ? "Show fewer" : `Show all ${a.anomalies.length}`}</button>
+          )}
         </Card>
         <Card id="an-missed" title="Rewards left on the table" sub="Purchases where another card of yours would have earned more." how="For each purchase, your best card for that merchant and category is compared with the card you used, using the listed reward rates and caps. The difference is the missed amount. Only differences of 25 cents or more are listed; the 15 biggest are shown.">
           {!a.missed_top?.length ? <p className="text-sm text-ink-mute">No notable misses. You used the best card for most purchases.</p>

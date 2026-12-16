@@ -85,6 +85,7 @@ export function StackedMonthly({ months, keys, values, totals, rewards }: {
               const topIdx = segs.length - 1;
               return (
                 <g key={m} opacity={sel === null || sel === i ? 1 : 0.45}>
+                  {sel === i && <rect x={cx - slot / 2} y={padT} width={slot} height={innerH} rx={4} fill="#eef2f6" />}
                   {segs.map((s, j) =>
                     j === topIdx ? (
                       <path key={s.k.key} d={topRound(x, s.y, bw, Math.max(s.h, 1), 4)} fill={s.k.color} stroke="#fff" strokeWidth={1} />
@@ -95,7 +96,7 @@ export function StackedMonthly({ months, keys, values, totals, rewards }: {
                   {i % labelEvery === 0 && <text x={cx} y={H - 6} textAnchor="middle" fontSize={11} fill="#64748b">{monthLabel(m)}</text>}
                   <rect
                     x={cx - slot / 2} y={padT} width={slot} height={innerH + padB}
-                    fill="transparent" tabIndex={0} role="button"
+                    fill="transparent" tabIndex={0} role="button" style={{ outline: "none" }}
                     aria-label={`${monthLabel(m, true)}: ${money(totals[i] ?? 0)}`}
                     onPointerEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={() => setActive(i)}
                     onKeyDown={(e) => { if (e.key === "ArrowRight") setActive(Math.min(n - 1, i + 1)); if (e.key === "ArrowLeft") setActive(Math.max(0, i - 1)); }}
