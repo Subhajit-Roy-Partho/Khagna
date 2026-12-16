@@ -13,7 +13,7 @@ const PAGE = 2000;
 // GET /api/wallet/transactions/export?format=csv&<same filters as the list>. Streams the CSV page by page (never more than 2000 rows in memory).
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     const sp = req.nextUrl.searchParams;
     const format = sp.get("format") || "csv";

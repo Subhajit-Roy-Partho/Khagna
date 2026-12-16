@@ -5,9 +5,9 @@ import { handleError, readJsonBody } from "@/lib/txn-http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     return NextResponse.json({ ok: true, rules: await listRules(auth.user.email) });
   } catch (e) {
@@ -18,7 +18,7 @@ export async function GET() {
 // POST { pattern, match?: contains|exact, set_category?, set_labels?: (id|name)[], set_excluded?, priority? }
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const body = validateRuleBody(await readJsonBody(req, 20_000), false);
     return NextResponse.json({ ok: true, rule: await createRule(auth.user.email, body) });

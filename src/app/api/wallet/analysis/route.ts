@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // GET /api/wallet/analysis?from&to&card&label&excluded=0|all  (default: last 12 calendar months, excluded rows ignored)
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     return NextResponse.json({ ok: true, ...(await computeAnalysis(auth.user.email, req.nextUrl.searchParams)) });
   } catch (e) {

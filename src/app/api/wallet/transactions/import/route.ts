@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // POST { rows: [{posted_on, merchant, amount, category?, note?, labels?, card?, external_id?}], default_card_id?, dry_run? }
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const b = await readJsonBody(req);
     let defaultCardId: number | undefined;

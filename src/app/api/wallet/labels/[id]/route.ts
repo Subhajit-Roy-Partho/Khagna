@@ -9,7 +9,7 @@ type Ctx = { params: Promise<{ id: string }> };
 // PATCH { name?, color? }
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const id = parseId((await ctx.params).id, "label id");
     const b = await readJsonBody(req, 10_000);
@@ -23,9 +23,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 // Deleting a label removes its links, never the transactions.
-export async function DELETE(_req: NextRequest, ctx: Ctx) {
+export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     await deleteLabel(auth.user.email, parseId((await ctx.params).id, "label id"));
     return NextResponse.json({ ok: true });

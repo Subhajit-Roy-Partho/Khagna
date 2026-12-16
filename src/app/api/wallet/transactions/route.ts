@@ -16,7 +16,7 @@ function intParam(v: string | null, def: number, min: number, max: number, what:
 // GET /api/wallet/transactions?from&to&card&category&label&q&min&max&excluded=0|1|all&review=1&sort=date|amount&dir=asc|desc&page&pageSize
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     const sp = req.nextUrl.searchParams;
     const sort = sp.get("sort") || "date";

@@ -86,7 +86,7 @@ async function agentAuth(req: Request | undefined, scope: AgentScope | undefined
 
   let bodyText = "";
   let body: Record<string, unknown> = {};
-  const needsBody = !isDelete && (tok.mode === "propose" || !!route.entry.readOnlyBody);
+  const needsBody = !isDelete && (tok.mode === "propose" || !!route.entry.readOnlyBody || !!route.entry.alwaysQueue);
   if (needsBody) {
     bodyText = await req.clone().text().catch(() => "");
     try {
@@ -102,7 +102,8 @@ async function agentAuth(req: Request | undefined, scope: AgentScope | undefined
     }
   }
 
-  if (tok.mode === "direct" && !isDelete) {
+  const disguisedDelete = !isDelete && !!route.entry.alwaysQueue?.(body);
+  if (tok.mode === "direct" && !isDelete && !disguisedDelete) {
     await audit(who.email, `agent:${tok.name}:${method} ${url.pathname}`, `token#${tok.id}`, "applied directly");
     return actAs();
   }

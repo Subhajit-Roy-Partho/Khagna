@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // POST { rule_id?: number, dry_run?: boolean }: apply the rules (or one rule) to the caller's UNREVIEWED rows
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const b = await readJsonBody(req, 5_000, true);
     let ruleId: number | undefined;

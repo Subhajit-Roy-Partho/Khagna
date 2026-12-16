@@ -25,6 +25,8 @@ export type ReplayEntry = {
   summarize: (c: SumCtx) => string | Promise<string>;
   /** bodies for which the request does not change anything (e.g. an import preview): allowed even in propose mode */
   readOnlyBody?: (b: Body) => boolean;
+  /** bodies that are destructive in disguise (a bulk delete): queued for approval even in direct mode */
+  alwaysQueue?: (b: Body) => boolean;
 };
 
 const clip = (v: unknown, n = 40) => cleanText(typeof v === "string" || typeof v === "number" ? String(v) : "", n);
@@ -52,8 +54,8 @@ const keysOf = (b: Body, skip: string[] = []) =>
     .map((k) => `${clip(k, 24)}=${clip(typeof b[k] === "object" ? JSON.stringify(b[k]) : b[k], 30)}`)
     .join(", ");
 
-const r = (method: ReplayMethod, pattern: string, scope: AgentScope, load: ReplayEntry["load"], summarize: ReplayEntry["summarize"], readOnlyBody?: ReplayEntry["readOnlyBody"]): ReplayEntry => ({
-  method, pattern, scope, load, summarize, readOnlyBody,
+const r = (method: ReplayMethod, pattern: string, scope: AgentScope, load: ReplayEntry["load"], summarize: ReplayEntry["summarize"], readOnlyBody?: ReplayEntry["readOnlyBody"], alwaysQueue?: ReplayEntry["alwaysQueue"]): ReplayEntry => ({
+  method, pattern, scope, load, summarize, readOnlyBody, alwaysQueue,
 });
 
 export const REPLAY_TABLE: ReplayEntry[] = [
@@ -93,6 +95,36 @@ export const REPLAY_TABLE: ReplayEntry[] = [
   r("POST", "/api/wallet/import", "wallet:write", () => import("@/app/api/wallet/import/route"),
     ({ body }) => `Import a wallet file (${typeof body.content === "string" ? body.content.length : 0} characters, on_conflict=${clip(body.on_conflict, 10) || "skip"}, mode=${clip(body.mode, 10)})`,
     (b) => b.mode === "preview"),
+  // ---- Transactions v2 (docs/23)
+  r("POST", "/api/wallet/transactions/import", "wallet:write", () => import("@/app/api/wallet/transactions/import/route"),
+    ({ body }) => `Import ${Array.isArray(body.rows) ? body.rows.length : 0} transaction row(s) across your cards`,
+    (b) => b.dry_run === true),
+  r("PATCH", "/api/wallet/transactions/[txnId]", "wallet:write", () => import("@/app/api/wallet/transactions/[txnId]/route"),
+    ({ params, body }) => `Edit transaction #${clip(params.txnId, 12)}: ${keysOf(body) || "(nothing)"}`),
+  r("DELETE", "/api/wallet/transactions/[txnId]", "wallet:write", () => import("@/app/api/wallet/transactions/[txnId]/route"),
+    ({ params }) => `DELETE transaction #${clip(params.txnId, 12)}`),
+  r("POST", "/api/wallet/transactions/bulk", "wallet:write", () => import("@/app/api/wallet/transactions/bulk/route"),
+    ({ body }) => {
+      const n = Array.isArray(body.ids) ? body.ids.length : 0;
+      return body.delete === true ? `DELETE ${n} transaction(s)` : `Bulk edit ${n} transaction(s): ${keysOf(body, ["ids"]) || "(nothing)"}`;
+    },
+    undefined,
+    (b) => b.delete === true),
+  r("POST", "/api/wallet/labels", "wallet:write", () => import("@/app/api/wallet/labels/route"),
+    ({ body }) => `Create label '${clip(body.name, 40)}'`),
+  r("PATCH", "/api/wallet/labels/[id]", "wallet:write", () => import("@/app/api/wallet/labels/[id]/route"),
+    ({ params, body }) => `Edit label #${clip(params.id, 12)}: ${keysOf(body) || "(nothing)"}`),
+  r("DELETE", "/api/wallet/labels/[id]", "wallet:write", () => import("@/app/api/wallet/labels/[id]/route"),
+    ({ params }) => `DELETE label #${clip(params.id, 12)} (transactions keep existing, only the label goes)`),
+  r("POST", "/api/wallet/rules", "wallet:write", () => import("@/app/api/wallet/rules/route"),
+    ({ body }) => `Create rule: merchant ${clip(body.match, 10) || "contains"} '${clip(body.pattern, 60)}' → ${keysOf(body, ["pattern", "match"]) || "(nothing)"}`),
+  r("PATCH", "/api/wallet/rules/[id]", "wallet:write", () => import("@/app/api/wallet/rules/[id]/route"),
+    ({ params, body }) => `Edit rule #${clip(params.id, 12)}: ${keysOf(body) || "(nothing)"}`),
+  r("DELETE", "/api/wallet/rules/[id]", "wallet:write", () => import("@/app/api/wallet/rules/[id]/route"),
+    ({ params }) => `DELETE rule #${clip(params.id, 12)}`),
+  r("POST", "/api/wallet/rules/apply", "wallet:write", () => import("@/app/api/wallet/rules/apply/route"),
+    ({ body }) => `Apply ${body.rule_id ? `rule #${clip(body.rule_id, 12)}` : "all rules"} to your existing transactions`,
+    (b) => b.dry_run === true),
   r("PUT", "/api/extras/[id]/state", "wallet:write", () => import("@/app/api/extras/[id]/state/route"),
     ({ params, body }) => `Set your state on extra #${clip(params.id, 12)}: ${keysOf(body) || "(nothing)"}`),
   r("POST", "/api/extras", "suggest", () => import("@/app/api/extras/route"),

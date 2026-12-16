@@ -5,9 +5,9 @@ import { handleError, readJsonBody } from "@/lib/txn-http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:read");
     if ("error" in auth) return auth.error;
     return NextResponse.json({ ok: true, labels: await listLabels(auth.user.email) });
   } catch (e) {
@@ -18,7 +18,7 @@ export async function GET() {
 // POST { name, color? }
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireUser();
+    const auth = await requireUser(req, "wallet:write");
     if ("error" in auth) return auth.error;
     const b = await readJsonBody(req, 10_000);
     const label = await createLabel(auth.user.email, validateLabelName(b.name), validateColor(b.color));
