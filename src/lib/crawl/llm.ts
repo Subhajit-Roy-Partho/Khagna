@@ -31,7 +31,7 @@ export async function normalizeTitle(
   const cfg = llmConfig();
   if (!cfg || !rawTitle) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const res = await fetch(`${cfg.base}/chat/completions`, {
       method: "POST",

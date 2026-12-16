@@ -87,14 +87,29 @@ export function mapShoppingResults(
   return out;
 }
 
+export type ShoppingResponse = {
+  offers: MerchantOffer[];
+  error?: string;
+  /** Our own abort timeout fired (SerpApi did not answer in time). */
+  timedOut?: boolean;
+  /** Not called: the global time budget (deadline) was used up. */
+  budgetExhausted?: boolean;
+};
+
 export async function fetchShoppingOffers(
   query: string,
-  perMerchantLimit = 2
-): Promise<{ offers: MerchantOffer[]; error?: string }> {
+  perMerchantLimit = 2,
+  opts: { timeoutMs?: number; deadline?: number } = {}
+): Promise<ShoppingResponse> {
   const apiKey = key();
   if (!apiKey) return { offers: [] };
+  const remaining = opts.deadline !== undefined ? opts.deadline - Date.now() : Infinity;
+  if (remaining < 3000) {
+    return { offers: [], error: "time budget exhausted before the SerpApi call", budgetExhausted: true };
+  }
+  const effective = Math.min(opts.timeoutMs ?? 20000, remaining);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  const timer = setTimeout(() => controller.abort(), effective);
   try {
     const params = new URLSearchParams({
       engine: "google_shopping",
@@ -113,6 +128,9 @@ export async function fetchShoppingOffers(
     const results = (data.shopping_results ?? []) as ShoppingResult[];
     return { offers: mapShoppingResults(results, perMerchantLimit) };
   } catch (e) {
+    if (controller.signal.aborted) {
+      return { offers: [], error: `SerpApi: no response within ${Math.round(effective / 1000)}s`, timedOut: true };
+    }
     return { offers: [], error: e instanceof Error ? e.message : String(e) };
   } finally {
     clearTimeout(timer);

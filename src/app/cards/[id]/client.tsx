@@ -4,7 +4,23 @@ import { motion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  Pencil,
+  Phone,
+  Plus,
+  Gift,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
 import { getOwned, toggleOwned } from "@/lib/owned-cards";
+import { hasActiveSignup } from "@/lib/signup-bonus";
+import CatalogBonusText from "@/components/wallet/SignupOffer";
 
 const BEN_CATS = ["grocery", "dining", "travel", "fuel", "online", "pharmacy", "other"];
 const BEN_PLACES = ["any", "supermarkets", "grocery", "wholesale", "online", "target", "whole foods", "kroger", "airlines", "anywhere"];
@@ -124,129 +140,241 @@ export default function CardDetailClient({
   const care = String(card.customer_care || "");
   const fraud = String(card.fraud_number || "");
   const site = String(card.bank_website || "");
+  const signup = card as unknown as Parameters<typeof hasActiveSignup>[0] & { signup_conditions?: string; signup_checked?: string; signup_source?: string };
+  const signupLive = hasActiveSignup(signup);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4">
-      <Link href="/cards" className="text-sm font-semibold text-emerald-700">← All cards</Link>
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <Link href="/cards" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
+        <ArrowLeft size={16} aria-hidden />
+        All cards
+      </Link>
 
-      <div className="rounded-3xl border bg-white p-6">
+      <section className="surface surface-pad">
         <div className="flex flex-wrap items-start gap-4">
           {String(card.image_url || "") ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={String(card.image_url)} alt={String(card.name)} className="h-28 w-44 rounded-xl border object-cover" />
+            <img src={String(card.image_url)} alt={String(card.name)} className="h-28 w-44 shrink-0 rounded-lg border border-line object-cover" />
           ) : (
-            <span className="grid h-28 w-44 place-items-center rounded-xl bg-gradient-to-br from-zinc-700 to-zinc-900 text-3xl font-black text-white">
-              {String(card.bank || "?")[0]?.toUpperCase()}
+            <span className="grid h-28 w-44 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-ink-mute" aria-hidden="true">
+              <CreditCard size={28} />
             </span>
           )}
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-black">{String(card.name)}</h1>
-            <p className="text-sm text-gray-500">{String(card.bank)} · ★ {String(card.rating)} · annual fee ${String(card.annual_fee)}</p>
-            {String(card.apply_url || "") && (
-              <a href={String(card.apply_url)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-semibold text-emerald-700">Apply →</a>
-            )}
-            <div className="mt-2">
+          <div className="min-w-[min(100%,15rem)] flex-1">
+            <h1 className="page-title">{String(card.name)}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="badge">{String(card.bank)}</span>
+              <span className="badge">
+                <Star size={12} aria-hidden />
+                {String(card.rating)}
+              </span>
+              <span className="badge tnum">Annual fee ${String(card.annual_fee)}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {String(card.apply_url || "") && (
+                <a href={String(card.apply_url)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                  <ExternalLink size={14} aria-hidden />
+                  Apply
+                </a>
+              )}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(f); }} />
-              <button onClick={() => (authed ? fileRef.current?.click() : needAuth(router))} disabled={imgBusy} className="rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-zinc-100 disabled:opacity-50">
-                {imgBusy ? "Uploading…" : String(card.image_url || "") ? "📷 Replace card image" : "📷 Add card image"}
+              <button
+                type="button"
+                onClick={() => (authed ? fileRef.current?.click() : needAuth(router))}
+                disabled={imgBusy}
+                className="btn btn-secondary btn-sm"
+              >
+                <Camera size={14} aria-hidden />
+                {imgBusy ? "Uploading…" : String(card.image_url || "") ? "Replace card image" : "Add card image"}
               </button>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => setMine(toggleOwned(Number(card.id)).includes(Number(card.id)))}
-            className={`rounded-full px-4 py-2 text-sm font-bold ${mine ? "bg-emerald-600 text-white" : "border hover:bg-emerald-50"}`}
+            aria-pressed={mine}
+            className={`btn btn-sm shrink-0 ${mine ? "btn-primary" : "btn-secondary"}`}
           >
-            {mine ? "✓ In my wallet" : "+ I have this card"}
+            {mine ? <Check size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+            {mine ? "In my wallet" : "I have this card"}
           </button>
         </div>
 
         {(care || fraud || site) && (
-          <div className="mt-4 grid gap-2 rounded-2xl bg-zinc-50 p-3 text-sm md:grid-cols-3">
-            {care && <p>📞 <b>Care:</b> <a href={`tel:${care.replace(/[^+\d]/g, "")}`} className="font-semibold text-emerald-700 hover:underline">{care}</a></p>}
-            {fraud && <p>🚨 <b>Lost / fraud:</b> <a href={`tel:${fraud.replace(/[^+\d]/g, "")}`} className="font-semibold text-red-600 hover:underline">{fraud}</a></p>}
-            {site && <p>🌐 <b>Bank:</b> <a href={site.startsWith("http") ? site : `https://${site}`} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">{site.replace(/^https?:\/\//, "")}</a></p>}
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="eyebrow">Issuer contact</p>
+            <ul className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+              {care && (
+                <li className="flex min-w-0 items-center gap-2.5">
+                  <span className="icon-tile shrink-0" aria-hidden="true">
+                    <Phone size={15} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="field-label">Customer care</span>
+                    <a href={`tel:${care.replace(/[^+\d]/g, "")}`} className="tnum block truncate font-medium text-brand-strong hover:underline">{care}</a>
+                  </span>
+                </li>
+              )}
+              {fraud && (
+                <li className="flex min-w-0 items-center gap-2.5">
+                  <span className="icon-tile shrink-0" aria-hidden="true">
+                    <ShieldAlert size={15} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="field-label">Lost / fraud line</span>
+                    <a href={`tel:${fraud.replace(/[^+\d]/g, "")}`} className="tnum block truncate font-medium text-red-700 hover:underline">{fraud}</a>
+                  </span>
+                </li>
+              )}
+              {site && (
+                <li className="flex min-w-0 items-center gap-2.5">
+                  <span className="icon-tile shrink-0" aria-hidden="true">
+                    <Globe size={15} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="field-label">Bank website</span>
+                    <a href={site.startsWith("http") ? site : `https://${site}`} target="_blank" rel="noreferrer" className="block truncate font-medium text-brand-strong hover:underline">{site.replace(/^https?:\/\//, "")}</a>
+                  </span>
+                </li>
+              )}
+            </ul>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="rounded-3xl border bg-white p-6">
-        <h2 className="font-bold">All benefits ({benefits.length})</h2>
-        <ul className="mt-3 space-y-2 text-sm">
+      {String(card.signup_text || "") && (
+        <section className={`surface surface-pad ${signupLive ? "border-amber-300 ring-1 ring-amber-200" : ""}`} aria-labelledby="signup-h">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="signup-h" className="section-title flex items-center gap-2"><Gift size={16} className="text-amber-700" aria-hidden /> Sign-up bonus</h2>
+            {signupLive ? <span className="badge badge-amber">Current offer</span> : <span className="badge">Offer ended {String(card.signup_expires || "")}</span>}
+          </div>
+          <div className="mt-2">
+            <CatalogBonusText c={signup} />
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+            {Number(card.signup_spend) > 0 && (<div><dt className="eyebrow">Spend</dt><dd className="tnum font-medium text-ink">${Number(card.signup_spend).toLocaleString("en-US")}</dd></div>)}
+            {Number(card.signup_days) > 0 && (<div><dt className="eyebrow">Window</dt><dd className="tnum font-medium text-ink">{Number(card.signup_days)} days</dd></div>)}
+            {Number(card.signup_amount) > 0 && (<div><dt className="eyebrow">Reward</dt><dd className="tnum font-medium text-ink">{Number(card.signup_amount).toLocaleString("en-US")} {String(card.signup_type || "")}</dd></div>)}
+            {String(card.signup_expires || "") && signupLive && (<div><dt className="eyebrow">Offer ends</dt><dd className="tnum font-medium text-ink">{String(card.signup_expires)}</dd></div>)}
+          </dl>
+        </section>
+      )}
+
+      <section className="surface surface-pad">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="section-title">All benefits</h2>
+          <span className="badge tnum">{benefits.length}</span>
+        </div>
+        <ul className="mt-3 divide-y divide-line text-sm">
           {benefits.map((b) => (
-            <li key={String(b.id)} className="rounded-xl border px-3 py-2">
-              💰 <b>{String(b.reward_rate)}{String(b.reward_type) === "cashback" ? "%" : "x"} {String(b.reward_type)}</b> on {String(b.category)} @ {String(b.merchant_place)} — {String(b.description)}
-              {String(b.cap || "") && <span className="text-gray-500"> ({String(b.cap)})</span>}
+            <li key={String(b.id)} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-3">
+              <span className="chip tnum shrink-0 cursor-default self-start font-bold text-ink">
+                {String(b.reward_rate)}{String(b.reward_type) === "cashback" ? "%" : "x"} {String(b.reward_type)}
+              </span>
+              <div className="min-w-0">
+                <p className="text-ink">
+                  on {String(b.category)} @ {String(b.merchant_place)}
+                </p>
+                <p className="mt-0.5 text-ink-soft">{String(b.description)}</p>
+                {String(b.cap || "") && <p className="mt-1 text-xs text-ink-soft">Cap: {String(b.cap)}</p>}
+              </div>
             </li>
           ))}
-          {benefits.length === 0 && <li className="text-gray-500">No benefits listed yet — add the first one below.</li>}
+          {benefits.length === 0 && <li className="py-3 text-ink-soft">No benefits listed yet — add the first one below.</li>}
         </ul>
-      </div>
+      </section>
 
-      <div className="rounded-3xl border bg-white p-6">
-        <h2 className="font-bold">➕ Add a benefit / reward {authed ? "" : "(sign-in required)"}</h2>
-        <p className="text-xs text-gray-500">Spotted a grocery, dining, fuel or travel earn missing above? Add it — it feeds the best-card matcher instantly.</p>
-        <div className="mt-2 grid gap-2 text-sm md:grid-cols-3">
-          <label className="text-xs">Category
-            <select value={ben.category} onChange={(e) => setBen({ ...ben, category: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-sm">
+      <section className="surface surface-pad">
+        <h2 className="section-title flex flex-wrap items-center gap-1.5">
+          <Plus size={16} className="text-brand-strong" aria-hidden />
+          Add a benefit / reward
+          {!authed && <span className="text-xs font-normal text-ink-soft">(sign-in required)</span>}
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">Spotted a grocery, dining, fuel or travel earn missing above? Add it — it feeds the best-card matcher instantly.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="field-label">
+            Category
+            <select value={ben.category} onChange={(e) => setBen({ ...ben, category: e.target.value })} className="input">
               {BEN_CATS.map((c) => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <label className="text-xs">Place
-            <select value={ben.merchant_place} onChange={(e) => setBen({ ...ben, merchant_place: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-sm">
+          <label className="field-label">
+            Place
+            <select value={ben.merchant_place} onChange={(e) => setBen({ ...ben, merchant_place: e.target.value })} className="input">
               {BEN_PLACES.map((p) => <option key={p}>{p}</option>)}
             </select>
           </label>
-          <label className="text-xs">Reward rate (% or x)
-            <input value={ben.reward_rate} onChange={(e) => setBen({ ...ben, reward_rate: e.target.value })} inputMode="decimal" placeholder="e.g. 6" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Reward rate (% or x)
+            <input value={ben.reward_rate} onChange={(e) => setBen({ ...ben, reward_rate: e.target.value })} inputMode="decimal" placeholder="e.g. 6" className="input tnum" />
           </label>
-          <label className="text-xs">Reward type
-            <select value={ben.reward_type} onChange={(e) => setBen({ ...ben, reward_type: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-sm">
+          <label className="field-label">
+            Reward type
+            <select value={ben.reward_type} onChange={(e) => setBen({ ...ben, reward_type: e.target.value })} className="input">
               {BEN_TYPES.map((t) => <option key={t}>{t}</option>)}
             </select>
           </label>
-          <label className="text-xs">Cap (optional)
-            <input value={ben.cap} onChange={(e) => setBen({ ...ben, cap: e.target.value })} placeholder="e.g. up to $6,000/yr" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Cap (optional)
+            <input value={ben.cap} onChange={(e) => setBen({ ...ben, cap: e.target.value })} placeholder="e.g. up to $6,000/yr" className="input" />
           </label>
-          <label className="text-xs">Description
-            <input value={ben.description} onChange={(e) => setBen({ ...ben, description: e.target.value })} placeholder="e.g. 6% at U.S. supermarkets" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Description
+            <input value={ben.description} onChange={(e) => setBen({ ...ben, description: e.target.value })} placeholder="e.g. 6% at U.S. supermarkets" className="input" />
           </label>
         </div>
-        <button onClick={addBenefit} className="mt-2 rounded bg-zinc-900 px-4 py-2 text-sm font-bold text-white">Add benefit</button>
-        {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
-      </div>
+        <button type="button" onClick={addBenefit} className="btn btn-primary mt-4">Add benefit</button>
+        {msg && (
+          <p className={`mt-3 ${msg.startsWith("Error") ? "notice notice-error" : "notice notice-info"}`} role="status">{msg}</p>
+        )}
+      </section>
 
-      <div className="rounded-3xl border bg-white p-6">
-        <h2 className="font-bold">✏️ Edit card details {authed ? "" : "(sign-in required)"}</h2>
-        <p className="text-xs text-gray-500">Fix the fee, add customer-care / fraud numbers, bank website, or an apply link.</p>
-        <div className="mt-2 grid gap-2 text-sm md:grid-cols-3">
-          <label className="text-xs">Card name
-            <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+      <section className="surface surface-pad">
+        <h2 className="section-title flex flex-wrap items-center gap-1.5">
+          <Pencil size={16} className="text-brand-strong" aria-hidden />
+          Edit card details
+          {!authed && <span className="text-xs font-normal text-ink-soft">(sign-in required)</span>}
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">Fix the fee, add customer-care / fraud numbers, bank website, or an apply link.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="field-label">
+            Card name
+            <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} className="input" />
           </label>
-          <label className="text-xs">Bank / issuer
-            <input value={edit.bank} onChange={(e) => setEdit({ ...edit, bank: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Bank / issuer
+            <input value={edit.bank} onChange={(e) => setEdit({ ...edit, bank: e.target.value })} className="input" />
           </label>
-          <label className="text-xs">Annual fee ($)
-            <input value={edit.annual_fee} onChange={(e) => setEdit({ ...edit, annual_fee: e.target.value })} inputMode="decimal" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Annual fee ($)
+            <input value={edit.annual_fee} onChange={(e) => setEdit({ ...edit, annual_fee: e.target.value })} inputMode="decimal" className="input tnum" />
           </label>
-          <label className="text-xs">Rating (0–5)
-            <input value={edit.rating} onChange={(e) => setEdit({ ...edit, rating: e.target.value })} inputMode="decimal" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Rating (0–5)
+            <input value={edit.rating} onChange={(e) => setEdit({ ...edit, rating: e.target.value })} inputMode="decimal" className="input tnum" />
           </label>
-          <label className="text-xs">📞 Customer care
-            <input value={edit.customer_care} onChange={(e) => setEdit({ ...edit, customer_care: e.target.value })} placeholder="e.g. 1-800-555-0100" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Customer care
+            <input value={edit.customer_care} onChange={(e) => setEdit({ ...edit, customer_care: e.target.value })} placeholder="e.g. 1-800-555-0100" className="input tnum" />
           </label>
-          <label className="text-xs">🚨 Lost / fraud line
-            <input value={edit.fraud_number} onChange={(e) => setEdit({ ...edit, fraud_number: e.target.value })} placeholder="e.g. 1-800-555-0199" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Lost / fraud line
+            <input value={edit.fraud_number} onChange={(e) => setEdit({ ...edit, fraud_number: e.target.value })} placeholder="e.g. 1-800-555-0199" className="input tnum" />
           </label>
-          <label className="text-xs">🌐 Bank website
-            <input value={edit.bank_website} onChange={(e) => setEdit({ ...edit, bank_website: e.target.value })} placeholder="e.g. https://example-bank.com" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Bank website
+            <input value={edit.bank_website} onChange={(e) => setEdit({ ...edit, bank_website: e.target.value })} placeholder="e.g. https://example-bank.com" className="input" />
           </label>
-          <label className="text-xs md:col-span-2">Apply link
-            <input value={edit.apply_url} onChange={(e) => setEdit({ ...edit, apply_url: e.target.value })} placeholder="https://…" className="mt-1 w-full rounded border px-3 py-2 text-sm" />
+          <label className="field-label sm:col-span-2">
+            Apply link
+            <input value={edit.apply_url} onChange={(e) => setEdit({ ...edit, apply_url: e.target.value })} placeholder="https://…" className="input" />
           </label>
         </div>
-        <button onClick={saveDetails} className="mt-2 rounded bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Save details</button>
-        {editMsg && <p className="mt-2 text-sm text-emerald-700">{editMsg}</p>}
-      </div>
+        <button type="button" onClick={saveDetails} className="btn btn-primary mt-4">Save details</button>
+        {editMsg && (
+          <p className={`mt-3 ${editMsg === "Saved ✓" ? "notice notice-info" : "notice notice-error"}`} role="status">{editMsg}</p>
+        )}
+      </section>
     </motion.div>
   );
 }

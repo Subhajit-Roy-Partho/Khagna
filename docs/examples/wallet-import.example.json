@@ -1,0 +1,127 @@
+{
+  "khagna_wallet": 1,
+  "generated_by": "my AI agent",
+  "cards": [
+    {
+      "card": {
+        "bank": "Chase",
+        "name": "Freedom Flex"
+      },
+      "last4": "1234",
+      "holder_type": "primary",
+      "nickname": "Everyday card",
+      "opened_on": "2023-04-12",
+      "status": "active",
+      "signup_bonus": {
+        "text": "Earn $200 after you spend $500 in the first 3 months",
+        "reward": "$200",
+        "target_spend": 500,
+        "deadline": "2027-02-28",
+        "spent": 120,
+        "done": false
+      },
+      "choices": {
+        "rotating": [
+          "grocery",
+          "Gas stations & EV charging",
+          "dining",
+          "streaming"
+        ]
+      },
+      "offers": [
+        {
+          "title": "Chase Offer: 10% back at Example Restaurant",
+          "kind": "offer",
+          "amount": 10,
+          "cadence": "once",
+          "merchant": "Example Restaurant",
+          "expires_on": "2027-01-31",
+          "activation_required": true,
+          "activated": true,
+          "activated_on": "2026-12-10",
+          "notes": "Source: Chase app > Offers > Dining. Percent offer, max $20 back.",
+          "share": true
+        }
+      ]
+    },
+    {
+      "card": {
+        "bank": "American Express",
+        "name": "Gold Card"
+      },
+      "last4": "5678",
+      "holder_type": "authorized_user",
+      "primary_holder": "A. Example",
+      "annual_fee_override": 0,
+      "offers": [
+        {
+          "title": "Monthly dining credit",
+          "kind": "credit",
+          "amount": 10,
+          "cadence": "monthly",
+          "expires_on": "2027-12-31",
+          "activation_required": true,
+          "activated": false,
+          "used": false,
+          "notes": "Source: Amex > Benefits > Credits. Enrollment required."
+        }
+      ]
+    },
+    {
+      "card": {
+        "bank": "U.S. Bank",
+        "name": "Cash+ Visa Signature"
+      },
+      "choices": {
+        "choose_5": {
+          "picks": [
+            "Fast food",
+            "utilities"
+          ],
+          "valid_to": "2027-03-31"
+        },
+        "choose_2": [
+          "grocery"
+        ]
+      }
+    },
+    {
+      "custom": {
+        "name": "Example Credit Union Visa",
+        "bank": "Example Credit Union",
+        "annual_fee": 0
+      },
+      "last4": "9012",
+      "credit_limit": 8000,
+      "statement_day": 15,
+      "due_day": 10,
+      "benefits": [
+        {
+          "category": "grocery",
+          "place": "supermarkets",
+          "rate": 3,
+          "reward_type": "cashback",
+          "cap": "$1,500 per quarter",
+          "description": "3% at supermarkets"
+        },
+        {
+          "category": "other",
+          "place": "any",
+          "rate": 1,
+          "reward_type": "cashback",
+          "description": "1% on everything else"
+        }
+      ],
+      "offers": [
+        {
+          "title": "Welcome statement credit",
+          "kind": "credit",
+          "amount": 50,
+          "cadence": "once",
+          "expires_on": "2027-06-30",
+          "notes": "Source: credit union online banking > Rewards"
+        }
+      ]
+    }
+  ]
+}

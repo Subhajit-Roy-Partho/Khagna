@@ -1,0 +1,53 @@
+# Admin panel
+
+`/admin` is the maintenance console for the shared data (users, card catalog, crawls). Entry point: **Admin** in the account menu, shown only to admins.
+
+## Roles
+
+`users.role` is `'user'` (default) or `'admin'`. The role is checked in the **database on every request** (`requireAdmin()` in `src/lib/require-user.ts`), not only in the cached JWT, so a demotion applies immediately. The session also carries `session.user.role` (refreshed at most every 5 minutes) which only decides whether the menu entry is shown.
+
+Grant the first admin with SQL (Turso shell or any libsql client), then manage the rest in the Users tab:
+
+```sql
+UPDATE users SET role='admin' WHERE email='you@example.com';   -- emails are lower-case
+```
+
+Rules enforced in the SQL itself (race-safe): the last remaining admin can be neither demoted nor deleted, and you cannot delete your own account.
+
+## Panel tabs
+
+| Tab | What it does |
+| --- | --- |
+| Overview | user, wallet, catalog, price counts; catalog completeness bars; crawl health of the last 50 runs; rows per table |
+| Users | search, make/remove admin (confirm), delete (type the email to confirm; also removes their wallet data) |
+| Catalog | cards with missing-field badges, Edit (opens `/cards/<id>`), Delete (force option if wallets use the card), Seed USA catalog |
+| Crawl | recent `crawl_runs`, Run crawl now |
+| Audit log | latest 100 admin actions |
+
+The active tab is kept in the URL hash (`/admin#users`).
+
+## Endpoints
+
+All return `{ ok, ... }`; errors are `401` (signed out), `403` `Admin access required.`, `400`/`404`/`409` with an `error` message.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/admin/stats` | counts for the Overview tab |
+| `GET /api/admin/users?q=&limit=&offset=` | users with wallet card count and `hasPassword` (limit max 100) |
+| `PATCH /api/admin/users` `{email, role}` | change role |
+| `DELETE /api/admin/users` `{email}` | delete user + `user_cards`, `user_card_benefits`, `user_card_offers`, `card_transactions` in one transaction |
+| `GET /api/admin/cards` | catalog with benefit counts, in-wallet counts, blank fields |
+| `DELETE /api/admin/cards` `{id, force?}` | delete a catalog card and its benefits; `409` if wallets use it unless `force: true`, which detaches those wallet cards (`card_id` NULL, name/bank/fee copied into `custom_*`) |
+| `PATCH /api/admin/cards/benefits` `{id, ...fields}` | edit one catalog benefit |
+| `DELETE /api/admin/cards/benefits` `{id}` | delete one catalog benefit |
+| `GET /api/admin/audit?limit=` | audit log, newest first, max 200 |
+
+Shared-catalog writes elsewhere are admin-only too: `POST`/`PATCH /api/cards` (GET stays public), `POST /api/seed-usa-cards`, `POST /api/crawl`, `POST /api/scrape` (and therefore `GET /api/scrape`, which calls the POST logic). The weekly Vercel cron uses `GET /api/crawl?run=1...` and is unchanged.
+
+## Security notes
+
+- Every handler starts with `requireAdmin()`; SQL is parameterised; input is length- and range-bounded.
+- Every mutation writes an `audit_log` row (`actor_email`, `action`, `target`, `detail`): `user.role`, `user.delete`, `card.create|update|delete`, `benefit.add|update|delete`, `catalog.seed`, `crawl.run`, `scrape.run`.
+- Delete actions are behind a confirm dialog in the UI; user deletion needs the email typed.
+- `GET /api/crawl?run=1` (the cron path) has no authentication in the code today: anyone who knows the URL can start a crawl. Protect it with `CRON_SECRET` (Vercel sends `Authorization: Bearer $CRON_SECRET`) if that matters.
+- Wallet data is private per user; the panel only shows counts, never card numbers (the app stores last four digits only).

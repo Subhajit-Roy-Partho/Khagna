@@ -3,6 +3,21 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { ClipboardList, CreditCard, Eye, MessageSquare, Play, RefreshCw, ShoppingCart, Store } from "lucide-react";
+
+function tagBadge(tag: string) {
+  if (tag === "good_deal") return "badge badge-brand";
+  if (tag === "bad_product" || tag === "price_wrong") return "badge badge-red";
+  if (tag === "low_stock" || tag === "out_of_stock") return "badge badge-amber";
+  return "badge badge-blue";
+}
+
+function statusBadge(status: string) {
+  if (status === "approved") return "badge badge-brand";
+  if (status === "rejected") return "badge badge-red";
+  if (status === "pending") return "badge badge-amber";
+  return "badge";
+}
 
 export default function DashboardPage() {
   const { data: session } = useSession();
@@ -96,86 +111,200 @@ export default function DashboardPage() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }} className="grid gap-4">
-      <h1 className="text-xl font-extrabold">User dashboard</h1>
-      {!authed && (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm">
-          👀 Browsing is public, but changes need an account — <a href="/signin" className="font-bold text-emerald-700">sign in</a> to correct prices, comment, or add stores & cards. Your name/avatar will appear on everything you post.
-        </p>
-      )}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border bg-white p-4">
-          <h2 className="font-bold">Leave a comment / flag</h2>
-          <p className="text-xs text-gray-500">Tags: low_stock, bad_product, good_deal, info…</p>
-          <div className="mt-2 grid gap-2 text-sm">
-            <div className="flex gap-2">
-              <input value={comment.store_id} onChange={(e) => setComment({ ...comment, store_id: e.target.value })} placeholder="store id (optional)" className="w-1/2 rounded border px-2 py-2" />
-              <input value={comment.item_id} onChange={(e) => setComment({ ...comment, item_id: e.target.value })} placeholder="item id (optional)" className="w-1/2 rounded border px-2 py-2" />
-            </div>
-            <select value={comment.tag} onChange={(e) => setComment({ ...comment, tag: e.target.value })} className="rounded border px-2 py-2">
-              {["info", "low_stock", "out_of_stock", "bad_product", "good_deal", "price_wrong"].map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <textarea value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} placeholder="e.g. Eggs running low at Fry's Baseline…" className="rounded border px-2 py-2" rows={3} />
-            <button onClick={postComment} className="rounded bg-emerald-600 px-4 py-2 font-bold text-white">Post{authed ? ` as ${(session?.user as { name?: string })?.name}` : ""}</button>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border bg-white p-4">
-          <h2 className="font-bold">Add a store</h2>
-          <div className="mt-2 grid gap-2 text-sm">
-            <input value={storeForm.name} onChange={(e) => setStoreForm({ ...storeForm, name: e.target.value })} placeholder="Store name" className="rounded border px-2 py-2" />
-            <input value={storeForm.city} onChange={(e) => setStoreForm({ ...storeForm, city: e.target.value })} placeholder="City" className="rounded border px-2 py-2" />
-            <input value={storeForm.address} onChange={(e) => setStoreForm({ ...storeForm, address: e.target.value })} placeholder="Address" className="rounded border px-2 py-2" />
-            <div className="flex gap-2">
-              <input value={storeForm.lat} onChange={(e) => setStoreForm({ ...storeForm, lat: e.target.value })} placeholder="lat" className="w-1/2 rounded border px-2 py-2" />
-              <input value={storeForm.lng} onChange={(e) => setStoreForm({ ...storeForm, lng: e.target.value })} placeholder="lng" className="w-1/2 rounded border px-2 py-2" />
-            </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={storeForm.is_online} onChange={(e) => setStoreForm({ ...storeForm, is_online: e.target.checked })} /> Online store</label>
-            <button onClick={addStore} className="rounded bg-zinc-900 px-4 py-2 font-bold text-white">Add store</button>
-          </div>
-          <hr className="my-3" />
-          <h2 className="font-bold">Grocery crawl (server)</h2>
-          <p className="text-xs text-gray-500">Frys direct plus Google Shopping backfill for Target, Walmart, Costco and Sams Club. Also runs weekly automatically.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button onClick={runCrawl} className="rounded bg-emerald-600 px-4 py-2 text-sm font-bold text-white">▶ Run grocery crawl now</button>
-            <button onClick={seedCards} className="rounded bg-zinc-900 px-4 py-2 text-sm font-bold text-white">💳 Seed USA cards</button>
-            <button onClick={runScrape} className="rounded border px-4 py-2 text-sm font-semibold">Legacy scraper</button>
-          </div>
-          {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }} className="grid gap-6">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">User dashboard</h1>
+          <p className="page-sub">Submit price corrections and comments, add stores, and run catalog maintenance jobs.</p>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border bg-white p-4">
-          <h2 className="font-bold">Recent corrections ({data.corrections.length})</h2>
-          <ul className="mt-2 space-y-1 text-sm max-h-80 overflow-auto">
-            {data.corrections.map((c) => (
-              <li key={String(c.id)} className="border-b py-1">#{String(c.id)} item {String(c.item_id)} @ store {String(c.store_id)}: {String(c.old_price)} → <b>{String(c.new_price)}</b> [{String(c.status)}] <span className="text-gray-500">{String(c.comment)}</span>{String(c.author_name || "") && <span className="text-emerald-700"> · by {String(c.author_name)}</span>}</li>
-            ))}
-            {data.corrections.length === 0 && <li className="text-gray-500">None yet.</li>}
-          </ul>
+      {!authed && (
+        <div className="notice flex items-start gap-2.5">
+          <Eye size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <p className="min-w-0">
+            Browsing is public, but changes need an account —{" "}
+            <a href="/signin" className="font-semibold text-brand-strong underline underline-offset-2">sign in</a>{" "}
+            to correct prices, comment, or add stores &amp; cards. Your name/avatar will appear on everything you post.
+          </p>
         </div>
-        <div className="rounded-2xl border bg-white p-4">
-          <h2 className="font-bold">Recent comments ({data.comments.length})</h2>
-          <ul className="mt-2 space-y-1 text-sm max-h-80 overflow-auto">
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="surface surface-pad">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile shrink-0"><MessageSquare size={16} aria-hidden /></span>
+            <div className="min-w-0">
+              <h2 className="section-title">Leave a comment / flag</h2>
+              <p className="mt-0.5 text-sm text-ink-mute">Tags: low_stock, bad_product, good_deal, info…</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="comment-store" className="field-label">Store ID (optional)</label>
+              <input id="comment-store" value={comment.store_id} onChange={(e) => setComment({ ...comment, store_id: e.target.value })} placeholder="Enter store ID" className="input" />
+            </div>
+            <div>
+              <label htmlFor="comment-item" className="field-label">Item ID (optional)</label>
+              <input id="comment-item" value={comment.item_id} onChange={(e) => setComment({ ...comment, item_id: e.target.value })} placeholder="Enter item ID" className="input" />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="comment-tag" className="field-label">Tag</label>
+              <select id="comment-tag" value={comment.tag} onChange={(e) => setComment({ ...comment, tag: e.target.value })} className="input">
+                {["info", "low_stock", "out_of_stock", "bad_product", "good_deal", "price_wrong"].map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="comment-text" className="field-label">Comment</label>
+              <textarea id="comment-text" value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} placeholder="e.g. Eggs running low at Fry's Baseline…" className="input" rows={3} />
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button onClick={postComment} className="btn btn-primary w-full sm:w-auto">
+              Post{authed ? ` as ${(session?.user as { name?: string })?.name}` : ""}
+            </button>
+          </div>
+        </section>
+
+        <section className="surface surface-pad">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile shrink-0"><Store size={16} aria-hidden /></span>
+            <div className="min-w-0">
+              <h2 className="section-title">Add a store</h2>
+              <p className="mt-0.5 text-sm text-ink-mute">Add a grocery store to the price comparison directory.</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="store-name" className="field-label">Store name</label>
+              <input id="store-name" value={storeForm.name} onChange={(e) => setStoreForm({ ...storeForm, name: e.target.value })} placeholder="Store name" className="input" />
+            </div>
+            <div>
+              <label htmlFor="store-city" className="field-label">City</label>
+              <input id="store-city" value={storeForm.city} onChange={(e) => setStoreForm({ ...storeForm, city: e.target.value })} placeholder="City" className="input" />
+            </div>
+            <div>
+              <label htmlFor="store-address" className="field-label">Address</label>
+              <input id="store-address" value={storeForm.address} onChange={(e) => setStoreForm({ ...storeForm, address: e.target.value })} placeholder="Address" className="input" />
+            </div>
+            <div>
+              <label htmlFor="store-lat" className="field-label">Latitude</label>
+              <input id="store-lat" value={storeForm.lat} onChange={(e) => setStoreForm({ ...storeForm, lat: e.target.value })} placeholder="lat" className="input" />
+            </div>
+            <div>
+              <label htmlFor="store-lng" className="field-label">Longitude</label>
+              <input id="store-lng" value={storeForm.lng} onChange={(e) => setStoreForm({ ...storeForm, lng: e.target.value })} placeholder="lng" className="input" />
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium text-ink-soft sm:col-span-2">
+              <input type="checkbox" checked={storeForm.is_online} onChange={(e) => setStoreForm({ ...storeForm, is_online: e.target.checked })} className="h-4 w-4 accent-brand" /> Online store
+            </label>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button onClick={addStore} className="btn btn-primary w-full sm:w-auto">Add store</button>
+          </div>
+        </section>
+      </div>
+
+      {msg && (
+        <div role="status" className={`notice ${msg.startsWith("Error") ? "notice-error" : "notice-info"}`}>{msg}</div>
+      )}
+
+      <section className="surface surface-pad">
+        <div className="flex items-start gap-3">
+          <span className="icon-tile shrink-0"><ShoppingCart size={16} aria-hidden /></span>
+          <div className="min-w-0">
+            <h2 className="section-title">Grocery crawl (server)</h2>
+            <p className="mt-0.5 text-sm text-ink-mute">
+              Fry&apos;s direct plus Google Shopping backfill for Target, Walmart, Costco and Sam&apos;s Club. Also runs weekly automatically.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button onClick={runCrawl} className="btn btn-primary">
+            <Play size={14} aria-hidden /> Run grocery crawl now
+          </button>
+          <button onClick={seedCards} className="btn btn-secondary">
+            <CreditCard size={14} aria-hidden /> Seed USA cards
+          </button>
+          <button onClick={runScrape} className="btn btn-ghost">
+            <RefreshCw size={14} aria-hidden /> Legacy scraper
+          </button>
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="surface surface-pad">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile shrink-0"><ClipboardList size={16} aria-hidden /></span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="section-title">Recent corrections</h2>
+                <span className="badge tnum">{data.corrections.length}</span>
+              </div>
+              <p className="mt-0.5 text-sm text-ink-mute">Latest price corrections submitted by the community.</p>
+            </div>
+          </div>
+          <ul className="mt-3 max-h-80 divide-y divide-line overflow-auto text-sm">
+            {data.corrections.map((c) => (
+              <li key={String(c.id)} className="flex flex-col gap-1.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="tnum text-xs font-medium text-ink-mute">#{String(c.id)}</span>
+                  <span className="text-ink">Item {String(c.item_id)} at store {String(c.store_id)}</span>
+                  <span className={statusBadge(String(c.status))}>{String(c.status)}</span>
+                  {c.created_at ? <span className="tnum ml-auto text-xs text-ink-mute">{String(c.created_at).slice(0, 10)}</span> : null}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-ink-soft">
+                  <span className="tnum line-through">{String(c.old_price)}</span>
+                  <span aria-hidden="true">→</span>
+                  <span className="tnum font-semibold text-ink">{String(c.new_price)}</span>
+                  {String(c.comment || "") && <span className="break-words text-ink-mute">· {String(c.comment)}</span>}
+                  {String(c.author_name || "") && <span className="text-brand-strong">· by {String(c.author_name)}</span>}
+                </div>
+              </li>
+            ))}
+            {data.corrections.length === 0 && <li className="py-3 text-sm text-ink-mute">None yet.</li>}
+          </ul>
+        </section>
+
+        <section className="surface surface-pad">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile shrink-0"><MessageSquare size={16} aria-hidden /></span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="section-title">Recent comments</h2>
+                <span className="badge tnum">{data.comments.length}</span>
+              </div>
+              <p className="mt-0.5 text-sm text-ink-mute">Recent notes and flags from shoppers.</p>
+            </div>
+          </div>
+          <ul className="mt-3 max-h-80 divide-y divide-line overflow-auto text-sm">
             {data.comments.map((c) => (
-              <li key={String(c.id)} className="border-b py-1">
-                <span className="rounded bg-zinc-100 px-1 text-xs">{String(c.tag)}</span> {String(c.text)}
-                {String(c.author_name || "") && (
-                  <span className="ml-1 inline-flex items-center gap-1 text-xs text-gray-500">
-                    {String(c.author_image || "") ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={String(c.author_image)} alt="" className="h-4 w-4 rounded-full" />
-                    ) : null}
-                    {String(c.author_name)}
-                  </span>
+              <li key={String(c.id)} className="flex flex-col gap-1.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={tagBadge(String(c.tag))}>{String(c.tag)}</span>
+                  <span className="break-words text-ink-soft">{String(c.text)}</span>
+                </div>
+                {(String(c.author_name || "") !== "" || Boolean(c.created_at)) && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-mute">
+                    {String(c.author_name || "") && (
+                      <span className="inline-flex items-center gap-1.5">
+                        {String(c.author_image || "") ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={String(c.author_image)} alt="" className="h-4 w-4 rounded-full border border-line object-cover" />
+                        ) : null}
+                        {String(c.author_name)}
+                      </span>
+                    )}
+                    {c.created_at ? <span className="tnum">{String(c.created_at).slice(0, 10)}</span> : null}
+                  </div>
                 )}
               </li>
             ))}
-            {data.comments.length === 0 && <li className="text-gray-500">None yet.</li>}
+            {data.comments.length === 0 && <li className="py-3 text-sm text-ink-mute">None yet.</li>}
           </ul>
-        </div>
+        </section>
       </div>
     </motion.div>
   );

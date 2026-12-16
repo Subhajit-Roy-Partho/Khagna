@@ -6,7 +6,7 @@
 |---|---|---|
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript | Server routes + static pages in one deploy |
 | Styling | Tailwind CSS v4 | Responsive mobile + desktop from one codebase |
-| 3D / motion | `@react-three/fiber`, `@react-three/drei`, `framer-motion` | Animated hero + page transitions (home only; sub-pages stay light) |
+| UI kit | Tailwind v4 design tokens + component classes in `globals.css`, `lucide-react` icons, Inter, `framer-motion` (sparingly) | Consistent enterprise look, small bundle (the three.js hero was removed). See [12 — Design system & PWA](12-design-and-pwa.md) |
 | Map | Leaflet + react-leaflet, OSM tiles | No API key, works everywhere |
 | Database | Turso (libsql) via `@libsql/client` | Serverless SQLite, HTTP API, zero ops |
 | Images | Cloudinary (`q_auto:low, f_auto`, 800px cap) for uploads; retailer hotlinks for scraped product shots | Aggressive compression where we control bytes; zero storage cost where we don't |
@@ -35,9 +35,11 @@ src/
       scrape/route.ts     # legacy generic scraper endpoint
       upload/route.ts     # Cloudinary aggressive-compression upload
       init/route.ts       # create schema + seed demo data
+      wallet/**           # per-user wallet (see 08, 10)
+      admin/**            # admin-only API (see 09)
   components/
-    Hero3D.tsx            # react-three-fiber scene (ssr:false)
-    Reveal.tsx            # scroll-reveal wrapper
+    Logo.tsx, NavLinks.tsx, AuthButton.tsx, PwaClient.tsx   # shell: header, desktop/mobile nav, user menu, PWA client
+    wallet/               # wallet UI building blocks (sheets, forms, panels)
     StoreMap.tsx          # leaflet map (ssr:false)
   lib/
     db.ts                 # Turso client, SCHEMA_SQL, initDb(), migrate(), row types

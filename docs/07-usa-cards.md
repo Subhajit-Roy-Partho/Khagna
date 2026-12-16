@@ -4,7 +4,7 @@ Researched **2026-09-27** from issuer pages (Amex, Capital One, Chase, Citi,
 Wells Fargo, U.S. Bank, Discover, Venmo, PayPal) + Forbes Advisor / CNBC
 Select / Bankrate / CNN Underscored / Money.com / NerdWallet roundups.
 
-## Coverage (44 cards, 133 benefits)
+## Coverage (54 cards)
 
 | Card | Bank | Fee | Grocery earn |
 |---|---|---|---|
@@ -78,3 +78,28 @@ directly confirmed; others intentionally left blank, don't guess them) and bump
 sites is not used: they are bot-walled (same lesson as the grocery crawler —
 see `docs/05-crawler-guide.md`), so this catalog is curated from issuer pages +
 reputable roundups instead of scraped HTML.
+
+
+## Verification pass — 2026-12-15
+
+- `customer_care` / `fraud_number` were filled **only** where the number was read off an issuer-domain page
+  and re-checked by `scripts/verify-card-contacts.py` (fetches the cited URL and requires the number to
+  appear). Verified: Amex, Capital One, Chase (service + credit-card fraud), Citi, Discover (service),
+  Bank of America, Wells Fargo, U.S. Bank, Fidelity Rewards Visa, Target Circle, Venmo.
+  **Not verifiable** (issuer page blocks automated fetches): Sam's Club Mastercard, PayPal Cashback
+  Mastercard — left blank on purpose; a wrong phone number is worse than none.
+- 38 `apply_url` values were filled from issuer pages and all returned HTTP 200 (PayPal returned 403 to
+  bots and was not added).
+- Fee drift fixed: Chase Explorer (United) is $150 ($0 first year), not $95.
+- Known drift **not yet merged** (research files kept in the scratch dir, not in git): several earn-rate
+  changes (e.g. Sapphire Preferred 3x gas/EV, 2x other travel; Citi Strata 5x Citi Travel portal), Citi
+  Custom Cash closed to new applicants since 2026-05-28, Costco Anywhere 5% Costco gas / 4% other gas,
+  Venmo card split by approval date (before/after 2026-09-24). Re-verify against issuer pages and update
+  `src/lib/usa-cards.ts` before relying on those rows.
+- `PayPal Cashback Mastercard` has **no** user-selectable categories (3% PayPal checkout, 1.5% other).
+  The "choose a monthly 5% category (fuel, groceries…)" feature belongs to the **PayPal Debit Mastercard**
+  (5% back as points on up to $1,000/month in the chosen category).
+- Choice-category cards with slots in `src/lib/card-options.ts`: Chase Freedom Flex, Discover it Cash
+  Back, Citi Custom Cash (generic lists), U.S. Bank Cash+ (two 5% picks of 12 + one 2% pick, sourced),
+  Bank of America Customized Cash (one 3% pick of 6, sourced). Cash+ is not yet a catalog card; add it
+  before it can be picked from the finder.

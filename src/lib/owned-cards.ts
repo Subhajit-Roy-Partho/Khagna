@@ -27,13 +27,12 @@ export function toggleOwned(id: number): number[] {
   return next;
 }
 
-// Filter defaults to ON (show only owned cards); user can switch it off.
+// Filter defaults to OFF (rank every card); users who own cards can switch it on.
 export function getOwnedOnly(): boolean {
   try {
-    const raw = localStorage.getItem(FILTER_KEY);
-    return raw === null ? true : raw === "1";
+    return localStorage.getItem(FILTER_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 

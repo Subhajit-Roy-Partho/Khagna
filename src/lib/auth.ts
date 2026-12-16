@@ -59,9 +59,44 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   pages: { signIn: "/signin", error: "/signin" },
   callbacks: {
+    // OAuth sign-ins never went through /api/auth/register, so make sure every
+    // user has a row in `users` (the admin panel and wallet are keyed by email).
+    async signIn({ user }) {
+      try {
+        const email = String(user?.email || "").toLowerCase().trim();
+        if (email) {
+          await initDb();
+          await getDb().execute({
+            sql: "INSERT INTO users (name, email, password_hash, image) VALUES (?,?,?,?) ON CONFLICT(email) DO UPDATE SET image=CASE WHEN users.image='' THEN excluded.image ELSE users.image END",
+            args: [user?.name || email, email, "", user?.image || ""],
+          });
+        }
+      } catch {
+        /* never block a sign-in because bookkeeping failed */
+      }
+      return true;
+    },
+    // Role lives in the DB so it can be changed without a new deploy. It is
+    // cached in the JWT and re-read at most every 5 minutes (or on update()).
+    async jwt({ token, trigger }) {
+      const email = String(token.email || "").toLowerCase();
+      const stale = !token.roleCheckedAt || Date.now() - token.roleCheckedAt > 5 * 60_000;
+      if (email && (stale || trigger === "update")) {
+        try {
+          await initDb();
+          const r = (await getDb().execute({ sql: "SELECT role FROM users WHERE email=? LIMIT 1", args: [email] })).rows[0] as unknown as { role?: string } | undefined;
+          token.role = r?.role === "admin" ? "admin" : "user";
+          token.roleCheckedAt = Date.now();
+        } catch {
+          token.role = token.role ?? "user";
+        }
+      }
+      return token;
+    },
     async session({ session, token }) {
-      if (session.user && token.sub) {
-        (session.user as { id?: string }).id = token.sub;
+      if (session.user) {
+        if (token.sub) session.user.id = token.sub;
+        session.user.role = token.role === "admin" ? "admin" : "user";
       }
       return session;
     },

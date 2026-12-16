@@ -24,7 +24,13 @@ export type CrawledOffer = {
 export type CrawlAttempt = {
   retailer: RetailerId;
   query: string;
-  status: "ok" | "blocked" | "error" | "empty";
+  /**
+   * ok: offers found. empty: page fetched, nothing extractable. blocked: bot wall /
+   * HTTP 403,429. timeout: no response at all within our hard timeout (typical
+   * bot-manager tarpit). skipped: deliberately not attempted (circuit breaker or
+   * time budget) — never counts as a price result. error: anything else.
+   */
+  status: "ok" | "blocked" | "error" | "empty" | "timeout" | "skipped";
   offers: Omit<CrawledOffer, "retailer">[];
   error?: string;
   sampleUrl?: string;
@@ -40,6 +46,8 @@ export type PipelineSummary = {
   itemsUpserted: number;
   pricesUpserted: number;
   dryRun: boolean;
+  elapsedMs?: number;
+  budgetMs?: number;
 };
 
 export type TempeStoreSeed = {

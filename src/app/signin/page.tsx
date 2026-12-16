@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getProviders, signIn } from "next-auth/react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { Globe, LogIn } from "lucide-react";
 
 const AUTH_ERROR_HELP: Record<string, string> = {
   Configuration:
@@ -76,54 +77,76 @@ export default function SignInPage() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-md rounded-3xl border bg-white p-6 md:p-8">
-      <h1 className="text-xl font-extrabold">Sign in to Khagna</h1>
-      <p className="mt-1 text-sm text-gray-500">Only signed-in users can correct prices, comment, or add stores & cards.</p>
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="surface surface-pad mx-auto w-full max-w-md md:p-7">
+      <div className="flex flex-col items-center text-center">
+        <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand text-lg font-bold text-white" aria-hidden="true">
+          খ
+        </span>
+        <h1 className="page-title mt-3">Sign in to Khagna</h1>
+        <p className="page-sub">Only signed-in users can correct prices, comment, or add stores &amp; cards.</p>
+      </div>
 
       {oauth === null ? (
-        <div className="mt-4 rounded border p-3 text-center text-xs text-gray-400">Checking sign-in options…</div>
+        <div className="mt-5 rounded-lg border border-line bg-canvas p-3 text-center text-xs text-ink-soft">Checking sign-in options…</div>
       ) : oauth.github || oauth.google ? (
-        <div className="mt-4 grid gap-2">
+        <div className="mt-5 grid gap-2">
           {oauth.github && (
-            <button onClick={() => signIn("github", { callbackUrl: "/" })} className="rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-black">
+            <button type="button" onClick={() => signIn("github", { callbackUrl: "/" })} className="btn btn-secondary w-full">
+              <LogIn size={16} aria-hidden />
               Continue with GitHub
             </button>
           )}
           {oauth.google && (
-            <button onClick={() => signIn("google", { callbackUrl: "/" })} className="rounded-full border px-4 py-2.5 text-sm font-bold hover:bg-zinc-50">
+            <button type="button" onClick={() => signIn("google", { callbackUrl: "/" })} className="btn btn-secondary w-full">
+              <Globe size={16} aria-hidden />
               Continue with Google
             </button>
           )}
         </div>
       ) : (
-        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+        <p className="notice mt-5 text-xs">
           Social sign-in isn&apos;t configured on this deployment — use email below.
         </p>
       )}
 
-      <div className="my-4 flex items-center gap-2 text-xs text-gray-400">
-        <span className="h-px flex-1 bg-zinc-200" /> or with email <span className="h-px flex-1 bg-zinc-200" />
+      <div className="my-5 flex items-center gap-2 text-xs text-ink-soft">
+        <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
       </div>
 
-      <div className="mb-3 flex rounded-full bg-zinc-100 p-1 text-sm font-semibold">
+      <div className="segmented mb-4 grid w-full grid-cols-2">
         {(["in", "up"] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded-full py-1.5 ${mode === m ? "bg-white shadow" : "text-gray-500"}`}>
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
             {m === "in" ? "Sign in" : "Create account"}
           </button>
         ))}
       </div>
 
-      <form onSubmit={submit} className="grid gap-2">
+      <form onSubmit={submit} className="grid gap-3">
         {mode === "up" && (
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="rounded border px-3 py-2 text-sm" />
+          <label className="field-label">
+            Display name
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="input" autoComplete="name" />
+          </label>
         )}
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" type="email" required className="rounded border px-3 py-2 text-sm" />
-        <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ chars)" type="password" required minLength={8} className="rounded border px-3 py-2 text-sm" />
-        <button disabled={busy} className="rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-          {busy ? "…" : mode === "in" ? "Sign in with email" : "Create account & sign in"}
+        <label className="field-label">
+          Email
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" type="email" required className="input" autoComplete="email" />
+        </label>
+        <label className="field-label">
+          Password
+          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ chars)" type="password" required minLength={8} className="input" autoComplete={mode === "in" ? "current-password" : "new-password"} />
+        </label>
+        <button disabled={busy} className="btn btn-primary mt-1 w-full">
+          {busy
+            ? mode === "in"
+              ? "Signing in…"
+              : "Creating account…"
+            : mode === "in"
+              ? "Sign in with email"
+              : "Create account & sign in"}
         </button>
       </form>
-      {msg && <p className="mt-3 text-sm text-red-600">{msg}</p>}
+      {msg && <p className="notice notice-error mt-4" role="alert">{msg}</p>}
     </motion.div>
   );
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import * as cheerio from "cheerio";
+import { audit, requireAdmin } from "@/lib/require-user";
 
 // Server-side scraper endpoint.
 // POST /api/scrape { targets?: [{item_id, store_id, url, cssSelector?, regex?}], runAll?: boolean }
@@ -9,6 +10,8 @@ import * as cheerio from "cheerio";
 // so the pipeline can be tested without network.
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();
     const body = await req.json().catch(() => ({}));
@@ -81,7 +84,9 @@ export async function POST(req: NextRequest) {
         results.push({ ...t, status: "failed" });
       }
     }
-    return NextResponse.json({ ok: true, updated: results.filter((r) => r.status === "updated").length, results });
+    const updated = results.filter((r) => r.status === "updated").length;
+    await audit(auth.user.email, "scrape.run", "", `targets=${results.length} updated=${updated}`);
+    return NextResponse.json({ ok: true, updated, results });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
