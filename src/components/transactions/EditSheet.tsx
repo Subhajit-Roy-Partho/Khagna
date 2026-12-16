@@ -6,8 +6,8 @@ import { CATEGORIES } from "@/lib/card-match";
 import { normalizeDescription } from "@/lib/txn-categorize";
 import { api } from "@/components/wallet/wallet-utils";
 import LabelPicker from "./LabelPicker";
-import { catLabel, isOn } from "./format";
-import type { LabelInfo, LabelRef, TxRow } from "./types";
+import { isOn } from "./format";
+import type { LabelInfo, TxRow } from "./types";
 
 export type EditResult = { row: TxRow; message: string };
 
@@ -29,7 +29,7 @@ export default function EditSheet({
   const [excluded, setExcluded] = useState(isOn(row.excluded));
   const [names, setNames] = useState<string[]>(row.labels.map((l) => l.name));
   const [rule, setRule] = useState(false);
-  const [pattern, setPattern] = useState(() => normalizeDescription(row.merchant).slice(0, 80));
+  const pattern = useMemo(() => normalizeDescription(row.merchant).slice(0, 80), [row.merchant]);
   const [similar, setSimilar] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -53,32 +53,16 @@ export default function EditSheet({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setErr("Pick a valid date.");
     if (!merchant.trim()) return setErr("Enter the merchant.");
     if (!Number.isFinite(amt) || amt === 0) return setErr("Enter a non-zero amount (negative for a refund).");
-    if (rule && !pattern.trim()) return setErr("Enter the text the rule should match.");
     setBusy(true);
-    const body = { posted_on: date, merchant: merchant.trim(), amount: amt, category, note: note.trim(), excluded: excluded ? 1 : 0, labels: names };
-    const r = await api<{ transaction?: TxRow; row?: TxRow; similar?: number }>(`/api/wallet/transactions/${row.id}`, { method: "PATCH", body });
-    if (!r.ok) { setBusy(false); setErr(r.error); return; }
-    const got = r.data.transaction ?? r.data.row;
-    const byName = new Map(labels.map((l) => [l.name.toLowerCase(), l]));
-    const merged: TxRow = got ?? {
-      ...row, posted_on: date, merchant: merchant.trim(), amount: amt, category, note: note.trim(), excluded: excluded ? 1 : 0, reviewed: 1,
-      labels: names.map((n): LabelRef => { const k = byName.get(n.toLowerCase()); return k ? { id: k.id, name: k.name, color: k.color } : { id: -1, name: n, color: "" }; }),
+    const body = {
+      posted_on: date, merchant: merchant.trim(), amount: amt, category, note: note.trim(), excluded: excluded ? 1 : 0, labels: names,
+      ...(rule ? { apply_similar: true, create_rule: true } : {}),
     };
-    let message = "Transaction saved.";
-    if (rule) {
-      const ids = merged.labels.map((l) => l.id).filter((x) => x > 0);
-      const mk = await api<{ rule?: { id: number }; id?: number }>("/api/wallet/rules", {
-        method: "POST",
-        body: { pattern: pattern.trim(), match: "contains", set_category: category, set_labels: ids, set_excluded: excluded ? 1 : 0 },
-      });
-      if (!mk.ok) { setBusy(false); setErr(`Saved, but the rule failed: ${mk.error}`); onSaved({ row: merged, message: "Transaction saved." }); return; }
-      const ruleId = mk.data.rule?.id ?? mk.data.id;
-      const ap = await api<{ changed?: number; updated?: number }>("/api/wallet/rules/apply", { method: "POST", body: ruleId ? { rule_id: ruleId } : {} });
-      const n = ap.ok ? (ap.data.changed ?? ap.data.updated ?? 0) : 0;
-      message = `Saved. Rule created${ap.ok ? `; ${n} other transaction${n === 1 ? "" : "s"} updated` : "; applying it failed, run it from Rules"}.`;
-    }
+    const r = await api<{ transaction: TxRow; updated_similar?: number; rule_id?: number }>(`/api/wallet/transactions/${row.id}`, { method: "PATCH", body });
     setBusy(false);
-    onSaved({ row: merged, message });
+    if (!r.ok) { setErr(r.error); return; }
+    const n = r.data.updated_similar ?? 0;
+    onSaved({ row: r.data.transaction, message: rule ? `Saved. Rule created; ${n} other transaction${n === 1 ? "" : "s"} updated.` : "Transaction saved." });
   }
 
   const id = `edit-${row.id}`;
@@ -131,16 +115,12 @@ export default function EditSheet({
           <label className="flex min-h-11 items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={rule} onChange={(e) => setRule(e.target.checked)} />
             <span>
-              Apply to {similar === null ? "similar" : similar} similar transaction{similar === 1 ? "" : "s"} and create a rule
+              Apply to {similar === null ? "other" : `about ${similar}`} similar transaction{similar === 1 ? "" : "s"} and create a rule
               <span className="block text-xs text-ink-mute">Future imports from this merchant get the same category, labels and exclusion. {!dirtyRule && "Change the category, labels or exclusion first."}</span>
             </span>
           </label>
           {rule && (
-            <div className="mt-2">
-              <label className="field-label" htmlFor={`${id}-p`}>When the merchant contains</label>
-              <input id={`${id}-p`} className="input" value={pattern} maxLength={80} onChange={(e) => setPattern(e.target.value)} />
-              <p className="mt-1 text-xs text-ink-mute">Ignores case, store numbers and state codes. Rule: {catLabel(category)}{names.length ? `, labels ${names.join(", ")}` : ""}{excluded ? ", excluded" : ""}.</p>
-            </div>
+            <p className="mt-1 text-xs text-ink-mute">Rule: merchant is exactly &ldquo;{pattern}&rdquo; (ignores case, store numbers and state codes). Rows you edited yourself are never changed by rules.</p>
           )}
         </div>
         {err && <p className="notice notice-error" role="alert">{err}</p>}

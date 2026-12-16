@@ -3,43 +3,31 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileUp, ClipboardPaste } from "lucide-react";
 import Sheet from "@/components/wallet/Sheet";
 import { api } from "@/components/wallet/wallet-utils";
-import { applyCompiled, compileRules } from "@/lib/txn-rules";
 import type { CsvMapping } from "@/lib/txn-csv";
 import type { SignMode } from "@/lib/txn-ofx";
 import type { DateOrder } from "@/lib/txn-qif";
-import { MAX_FILE_BYTES, type ImportRow } from "@/lib/txn-types";
+import { MAX_FILE_BYTES } from "@/lib/txn-types";
+import type { ImportPreviewRow } from "@/lib/txn-import";
 import { catLabel, money } from "./format";
 import { csvRows, parseAny, parseCsvText, parseOfxText, parseQifText, type Parsed } from "./parse-upload";
-import type { CardLite, LabelInfo, Rule } from "./types";
+import type { CardLite } from "./types";
 
 const CHUNK = 500;
-type Dry = { added: number; duplicates: number; unmatched: number; unmatchedNames: string[] };
+type Dry = { added: number; duplicates: number; unmatched: number; unmatchedNames: string[]; ruled: number; preview: ImportPreviewRow[] };
 
-const asCount = (v: unknown) => (Array.isArray(v) ? v.length : typeof v === "number" ? v : 0);
-function readDry(d: Record<string, unknown>): Dry {
-  const un = d.unmatched;
-  const names = Array.isArray(un) ? [...new Set(un.map((x) => (typeof x === "string" ? x : String((x as { card?: string })?.card ?? ""))).filter(Boolean))].slice(0, 6) : [];
+type DryResponse = { added?: number; skipped?: number; unmatched_count?: number; unmatched?: { card: string }[]; rules_applied?: number; preview?: ImportPreviewRow[] };
+function readDry(d: DryResponse): Dry {
   return {
-    added: asCount(d.would_add ?? d.added ?? d.new ?? d.inserted),
-    duplicates: asCount(d.duplicates ?? d.skipped ?? d.would_skip),
-    unmatched: asCount(un),
-    unmatchedNames: names,
+    added: d.added ?? 0,
+    duplicates: d.skipped ?? 0,
+    unmatched: d.unmatched_count ?? 0,
+    unmatchedNames: [...new Set((d.unmatched ?? []).map((x) => x.card).filter(Boolean))].slice(0, 6),
+    ruled: d.rules_applied ?? 0,
+    preview: d.preview ?? [],
   };
 }
 
-/** Match a row's `card` text against wallet cards the way the server does: last 4, nickname or display name. */
-function resolveCard(card: string | undefined, cards: CardLite[], dflt: string): CardLite | null {
-  const byId = (id: string) => cards.find((c) => String(c.id) === id) ?? null;
-  if (card) {
-    const k = card.trim().toLowerCase();
-    const hit = cards.filter((c) => c.last4 === k || c.nickname.toLowerCase() === k || c.display_name.toLowerCase() === k);
-    if (hit.length === 1) return hit[0];
-    return null;
-  }
-  return dflt ? byId(dflt) : null;
-}
-
-export default function UploadSheet({ cards, labels, onClose, onDone }: { cards: CardLite[]; labels: LabelInfo[]; onClose: () => void; onDone: (msg: string) => void }) {
+export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLite[]; onClose: () => void; onDone: (msg: string) => void }) {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [paste, setPaste] = useState("");
   const [sign, setSign] = useState<SignMode>("auto");
@@ -48,28 +36,13 @@ export default function UploadSheet({ cards, labels, onClose, onDone }: { cards:
   const [dry, setDry] = useState<Dry | null>(null);
   const [dryErr, setDryErr] = useState("");
   const [dryBusy, setDryBusy] = useState(false);
-  const [rules, setRules] = useState<Rule[]>([]);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [err, setErr] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const id = "upl";
 
-  useEffect(() => {
-    void (async () => { const r = await api<{ rules: Rule[] }>("/api/wallet/rules"); if (r.ok) setRules(r.data.rules ?? []); })();
-  }, []);
-
-  // route cards for the preview and the real import (the server does the same match; this only shows it)
   const rows = useMemo(() => parsed?.rows ?? [], [parsed]);
-  const routed = useMemo(() => rows.map((r) => resolveCard(r.card, cards, dflt)), [rows, cards, dflt]);
-  const unmatchedLocal = routed.filter((c) => !c).length;
-  const compiled = useMemo(() => compileRules(rules.map((r) => ({ ...r, set_labels: Array.isArray(r.set_labels) ? r.set_labels : (JSON.parse(String(r.set_labels || "[]")) as number[]), set_excluded: r.set_excluded ? 1 : 0 }))), [rules]);
-  const labelName = (i: number) => labels.find((l) => l.id === i)?.name ?? "";
-  const ruleHits = useMemo(() => {
-    let n = 0;
-    for (const r of rows) { const o = applyCompiled(compiled, r.merchant); if (o.category || o.excluded || o.labels.length) n++; }
-    return n;
-  }, [rows, compiled]);
 
   // dry run through the real endpoint (duplicates, unmatched cards)
   useEffect(() => {
@@ -77,13 +50,14 @@ export default function UploadSheet({ cards, labels, onClose, onDone }: { cards:
     let off = false;
     const t = setTimeout(async () => {
       setDryBusy(true); setDryErr("");
-      const tot: Dry = { added: 0, duplicates: 0, unmatched: 0, unmatchedNames: [] };
+      const tot: Dry = { added: 0, duplicates: 0, unmatched: 0, unmatchedNames: [], ruled: 0, preview: [] };
       for (let i = 0; i < rows.length; i += 1000) {
-        const r = await api<Record<string, unknown>>("/api/wallet/transactions/import", { method: "POST", body: { rows: rows.slice(i, i + 1000), ...(dflt ? { default_card_id: Number(dflt) } : {}), dry_run: true } });
+        const r = await api<DryResponse>("/api/wallet/transactions/import", { method: "POST", body: { rows: rows.slice(i, i + 1000), ...(dflt ? { default_card_id: Number(dflt) } : {}), dry_run: true } });
         if (off) return;
         if (!r.ok) { setDryBusy(false); setDry(null); setDryErr(r.error); return; }
         const d = readDry(r.data);
-        tot.added += d.added; tot.duplicates += d.duplicates; tot.unmatched += d.unmatched;
+        tot.added += d.added; tot.duplicates += d.duplicates; tot.unmatched += d.unmatched; tot.ruled += d.ruled;
+        if (i === 0) tot.preview = d.preview;
         tot.unmatchedNames = [...new Set([...tot.unmatchedNames, ...d.unmatchedNames])].slice(0, 6);
       }
       if (!off) { setDry(tot); setDryBusy(false); }
@@ -125,21 +99,21 @@ export default function UploadSheet({ cards, labels, onClose, onDone }: { cards:
     let added = 0, dup = 0, unmatched = 0;
     for (let i = 0; i < rows.length; i += CHUNK) {
       setProgress(`Imported ${i} of ${rows.length}`);
-      const r = await api<Record<string, unknown>>("/api/wallet/transactions/import", { method: "POST", body: { rows: rows.slice(i, i + CHUNK), ...(dflt ? { default_card_id: Number(dflt) } : {}) } });
+      const r = await api<DryResponse>("/api/wallet/transactions/import", { method: "POST", body: { rows: rows.slice(i, i + CHUNK), ...(dflt ? { default_card_id: Number(dflt) } : {}) } });
       if (!r.ok) {
         setBusy(false); setProgress("");
         setErr(`${r.error} (${added} added before the error. Importing the same file again skips those.)`);
         return;
       }
       const d = readDry(r.data);
-      added += asCount(r.data.added ?? r.data.inserted); dup += d.duplicates; unmatched += d.unmatched;
+      added += d.added; dup += d.duplicates; unmatched += d.unmatched;
     }
     setBusy(false); setProgress("");
     onDone(`Added ${added} transaction${added === 1 ? "" : "s"}${dup ? `, skipped ${dup} duplicate${dup === 1 ? "" : "s"}` : ""}${unmatched ? `, ${unmatched} not matched to a card` : ""}.`);
   }
 
   const csv = parsed?.csv;
-  const importable = dry ? dry.added : rows.length - unmatchedLocal;
+  const importable = dry ? dry.added : 0;
   const colSelect = (label: string, field: keyof CsvMapping) => (
     <div key={field}>
       <label className="field-label" htmlFor={`${id}-${field}`}>{label}</label>
@@ -254,8 +228,8 @@ export default function UploadSheet({ cards, labels, onClose, onDone }: { cards:
             {[
               { l: "New", v: dry ? dry.added : null },
               { l: "Duplicates", v: dry ? dry.duplicates : null },
-              { l: "No card match", v: dry ? dry.unmatched : unmatchedLocal },
-              { l: "Rules will label", v: ruleHits },
+              { l: "No card match", v: dry ? dry.unmatched : null },
+              { l: "Rules will label", v: dry ? dry.ruled : null },
             ].map((x) => (
               <div key={x.l} className="rounded-xl border border-line p-2.5">
                 <dt className="eyebrow">{x.l}</dt>
@@ -268,33 +242,32 @@ export default function UploadSheet({ cards, labels, onClose, onDone }: { cards:
             <p className="notice flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /><span>{dry.unmatched} row{dry.unmatched === 1 ? "" : "s"} do not match a card{dry.unmatchedNames.length ? ` (${dry.unmatchedNames.join(", ")})` : ""} and will be skipped. Pick a card above to import them there, or add the missing card to your wallet first.</span></p>
           )}
 
-          <div className="max-w-full overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="eyebrow pb-1 text-left">First {Math.min(20, rows.length)} rows as they will be imported</caption>
-              <thead><tr className="text-left text-ink-mute"><th scope="col" className="py-1 pr-3 font-medium">Date</th><th scope="col" className="py-1 pr-3 font-medium">Merchant</th><th scope="col" className="py-1 pr-3 text-right font-medium">Amount</th><th scope="col" className="py-1 font-medium">Card and rules</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.slice(0, 20).map((r: ImportRow, i) => {
-                  const o = applyCompiled(compiled, r.merchant);
-                  const c = routed[i];
-                  return (
-                    <tr key={i}>
+          {dry && (
+            <div className="max-w-full overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="eyebrow pb-1 text-left">First {dry.preview.length} rows as they will be imported</caption>
+                <thead><tr className="text-left text-ink-mute"><th scope="col" className="py-1 pr-3 font-medium">Date</th><th scope="col" className="py-1 pr-3 font-medium">Merchant</th><th scope="col" className="py-1 pr-3 text-right font-medium">Amount</th><th scope="col" className="py-1 font-medium">Card and rules</th></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {dry.preview.map((r) => (
+                    <tr key={r.row} className={r.duplicate ? "text-ink-mute" : ""}>
                       <td className="tnum whitespace-nowrap py-1.5 pr-3">{r.posted_on}</td>
                       <td className="max-w-[11rem] truncate py-1.5 pr-3">{r.merchant}</td>
                       <td className={`tnum whitespace-nowrap py-1.5 pr-3 text-right ${r.amount < 0 ? "text-brand-strong" : ""}`}>{money(r.amount)}</td>
                       <td className="py-1.5">
                         <span className="flex flex-wrap gap-1">
-                          {c ? <span className="badge max-w-[8rem] truncate">{c.display_name}</span> : <span className="badge badge-amber">No card</span>}
-                          {o.category && <span className="badge badge-brand">{catLabel(o.category)}</span>}
-                          {o.labels.map((l) => <span key={l} className="badge badge-blue">{labelName(l) || `label ${l}`}</span>)}
-                          {o.excluded && <span className="badge badge-red">Excluded</span>}
+                          {r.duplicate && <span className="badge badge-amber">Duplicate</span>}
+                          {r.user_card_id ? <span className="badge max-w-[8rem] truncate">{r.card_name}</span> : <span className="badge badge-amber">No card</span>}
+                          {r.category && <span className="badge badge-brand">{catLabel(r.category)}</span>}
+                          {r.labels.map((l) => <span key={l} className="badge badge-blue">{l}</span>)}
+                          {r.excluded ? <span className="badge badge-red">Excluded</span> : null}
                         </span>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {err && <p className="notice notice-error" role="alert">{err}</p>}
         </div>
       )}

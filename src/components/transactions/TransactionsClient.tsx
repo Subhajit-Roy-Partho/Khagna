@@ -270,7 +270,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
           onDelete={(row) => { setDelErr(""); setConfirm({ ids: [row.id], one: row }); }}
         />
       )}
-      {sheet === "upload" && <UploadSheet cards={cards} labels={labels} onClose={() => setSheet("")} onDone={(msg) => { setSheet(""); show("ok", msg); void refreshLabels(); refresh(); }} />}
+      {sheet === "upload" && <UploadSheet cards={cards} onClose={() => setSheet("")} onDone={(msg) => { setSheet(""); show("ok", msg); void refreshLabels(); refresh(); }} />}
       {sheet === "labels" && <LabelsSheet labels={labels} onClose={() => setSheet("")} onChanged={() => { void refreshLabels(); setReload((n) => n + 1); }} />}
       {sheet === "rules" && <RulesSheet labels={labels} onClose={() => setSheet("")} onChanged={(msg) => { void refreshLabels(); setReload((n) => n + 1); if (msg) show("ok", msg); }} />}
       {confirm && (

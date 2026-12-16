@@ -61,7 +61,7 @@ export function filterParams(f: Filters): URLSearchParams {
   if (f.min.trim()) sp.set("min", f.min.trim());
   if (f.max.trim()) sp.set("max", f.max.trim());
   if (f.review) sp.set("review", "1");
-  if (f.excluded !== "0") sp.set("excluded", f.excluded);
+  sp.set("excluded", f.excluded);
   return sp;
 }
 
