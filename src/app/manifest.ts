@@ -30,6 +30,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: "Card finder", short_name: "Cards", url: "/cards?source=shortcut", icons: [{ src: "/icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
       { name: "Compare stores", short_name: "Stores", url: "/stores?source=shortcut", icons: [{ src: "/icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
+      { name: "Cheat sheet", short_name: "Cheat sheet", url: "/wallet/cheatsheet?source=shortcut", icons: [{ src: "/icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
       { name: "Basket optimizer", short_name: "Basket", url: "/basket?source=shortcut", icons: [{ src: "/icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
     ],
   };

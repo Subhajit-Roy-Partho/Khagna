@@ -2,7 +2,7 @@
 // Contains only titles the user already sees in the app (no card numbers, no balances).
 import type { Deadline } from "./deadlines";
 
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /** Fold to 75 octets per RFC 5545 (counts UTF-8 bytes, never splits a character). */
 function fold(line: string): string {

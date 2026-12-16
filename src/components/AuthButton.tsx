@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
+import { clearPrivateLocalData } from "@/lib/local-private";
 import Link from "next/link";
 import { ChevronDown, CreditCard, LayoutDashboard, LogOut, Settings, Shield, ShoppingBasket, Wallet } from "lucide-react";
 
@@ -112,7 +113,7 @@ export default function AuthButton() {
           <div className="border-t border-line p-1.5">
             <button
               role="menuitem"
-              onClick={() => signOut({ callbackUrl: "/" })}
+              onClick={() => { clearPrivateLocalData(); void signOut({ callbackUrl: "/" }); }}
               className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-red-600 hover:bg-red-50"
             >
               <LogOut size={18} aria-hidden />

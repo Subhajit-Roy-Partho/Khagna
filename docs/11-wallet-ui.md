@@ -62,3 +62,10 @@ Components live in `src/components/extras/` (`types.ts` re-exports the shared co
 - **Finder `/cards`**: after the cards render, one `GET /api/extras` (silent on failure). Rows whose card, or whose bank, has an active extra get an "Extras" pill (link to `/cards/[id]#extras`); the expanded row and the top pick list up to three read-only extras.
 - **Sign-up bonus end date**: the wallet bonus always has a deadline. The field is prefilled with the assumed date and marked "Assumed" until the user picks one. While the date is still assumed the client does not send `bonus_deadline`, so the server keeps / computes the same date and keeps the assumed flag (sending a date counts as "typed", which clears it).
 - **Admin**: `suggestions-tab.tsx` (queue grouped by target and kind, status and target filters, report count, all messages, proposed values, Apply / Accept / Reject with an admin note) and `extras-tab.tsx` (search, status and include-expired filters, add, edit, verify, remove, restore).
+
+## Coming up, cheat sheet and 5/24 (docs/20)
+- `/wallet` starts with a "Coming up" panel (next 5 items, urgent badge, "See all") and, below the summary, two link tiles: Cheat sheet and "Chase 5/24: N of 5".
+- `/wallet/upcoming`: items grouped Overdue / This week / This month / Later (icon per kind, "In N days", Approx. badge when only the month is known, link to the card); "Add to calendar" downloads `khagna-deadlines.ics` (all-day events, reminder 3 days before, overdue items left out); the Chase 5/24 card sits below with the disclaimer "A community rule of thumb, not published by Chase. Business cards are usually not counted." and an "N cards have no opening date" hint.
+- `/wallet/cheatsheet`: best active card per category and popular store, runner-up line, "Include rotating / choice categories" toggle, Print button, offline copy ("saved <date>"). PWA shortcut "Cheat sheet".
+- The bottom-nav (and desktop) Wallet link shows a red dot when something is overdue or due within 7 days.
+- Components: `Upcoming.tsx`, `Rule524Card.tsx`, `deadlines-client.ts`; pages `src/app/wallet/upcoming`, `src/app/wallet/cheatsheet`.

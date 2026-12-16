@@ -4,10 +4,12 @@
  *  - page navigations network-first (4 s), fall back to the last copy, then /offline
  *  - GET /api/cards|stores|items|prices|crawl  network-first (5 s), fall back to the last
  *    copy and tag it with `x-khagna-cache: 1` so the UI can say "saved data"
+ *  - /wallet/cheatsheet is kept for offline use (the page asks via a CACHE_PAGE message; the data itself is
+ *    a localStorage snapshot made by the page, never stored here)
  *  - never touches non-GET, /api/auth/*, /api/upload, other origins, or Next RSC/dev requests
  * Bump VERSION to drop every old cache on the next activation.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `khagna-static-${VERSION}`;
 const PAGES = `khagna-pages-${VERSION}`;
 const API = `khagna-api-${VERSION}`;
@@ -30,8 +32,20 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// pages that may be kept for offline use; matched by exact path so any ?query is ignored
+const OFFLINE_PAGES = new Set(["/wallet/cheatsheet"]);
+
 self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING") self.skipWaiting();
+  const d = event.data;
+  if (d === "SKIP_WAITING") self.skipWaiting();
+  else if (d && d.type === "CACHE_PAGE" && OFFLINE_PAGES.has(d.path)) {
+    // the HTML shell is the same for everyone (data comes from the API), so it is safe to keep
+    event.waitUntil(
+      fetch(d.path, { credentials: "same-origin" })
+        .then((res) => (res.status === 200 && res.type === "basic" ? caches.open(PAGES).then((c) => c.put(d.path, res)) : undefined))
+        .catch(() => {})
+    );
+  }
 });
 
 function withTimeout(promise, ms) {
@@ -86,8 +100,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
+    // an offline page is stored under its bare path, so /wallet/cheatsheet?source=shortcut finds it too
+    const req = OFFLINE_PAGES.has(path) && url.search ? new Request(url.origin + path) : request;
     event.respondWith(
-      networkFirst(request, PAGES, 4000, 30).catch(async () => (await caches.match("/offline")) || Response.error())
+      networkFirst(req, PAGES, 4000, 30).catch(async () => (await caches.match("/offline")) || Response.error())
     );
     return;
   }

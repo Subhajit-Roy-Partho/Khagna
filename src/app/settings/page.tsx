@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { signOut, useSession } from "next-auth/react";
+import { clearPrivateLocalData } from "@/lib/local-private";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, CreditCard, LogIn, LogOut, MapPin, RotateCcw, Trash2, User } from "lucide-react";
@@ -139,7 +140,7 @@ export default function SettingsPage() {
                 {u.email && <p className="truncate text-sm text-ink-mute">{u.email}</p>}
               </div>
               <button
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={() => { clearPrivateLocalData(); void signOut({ callbackUrl: "/" }); }}
                 className="btn btn-danger btn-sm"
               >
                 <LogOut size={14} aria-hidden /> Sign out

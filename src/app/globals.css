@@ -441,3 +441,21 @@ a, button, summary, [role="button"], [role="radio"], input, select, label {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ---------- Printing (cheat sheet: one page, no app chrome) ---------- */
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  html, body { background: #fff !important; }
+  body { padding-bottom: 0 !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .cheatsheet { gap: 6px !important; }
+  .cheatsheet .page-title { font-size: 18px; }
+  .cheatsheet .page-sub, .cheatsheet .section-title { font-size: 11px; }
+  .cheatsheet .sheet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4px !important; }
+  .cheatsheet .surface { box-shadow: none; border-radius: 6px; min-height: 0 !important; padding: 3px 6px !important; break-inside: avoid; }
+  .cheatsheet .tnum { font-size: 16px !important; }
+  .cheatsheet p { font-size: 9px !important; }
+  .cheatsheet .truncate { white-space: normal !important; overflow: visible !important; }
+  @page { margin: 10mm; }
+}

@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
-  AlertTriangle, ChevronRight, CreditCard, Download, FileSpreadsheet, Plus, Search, Smartphone, Trash2, Upload, Wallet,
+  AlertTriangle, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, Plus, Search, Smartphone, Trash2, Upload, Wallet,
 } from "lucide-react";
+import type { Deadline } from "@/lib/deadlines";
+import { rule524 } from "@/lib/issuer-rules";
 import { getOwned } from "@/lib/owned-cards";
 import { HOLDER_TYPES, type WalletCard, type WalletSummary } from "@/lib/wallet-types";
 import AddCardSheet from "@/components/wallet/AddCardSheet";
@@ -14,6 +16,8 @@ import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
 import InsightsPanel from "@/components/wallet/InsightsPanel";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
+import { UpcomingPanel } from "@/components/wallet/Upcoming";
+import { fetchDeadlines, publishCounts } from "@/components/wallet/deadlines-client";
 import WalletExtras, { useMyExtras } from "@/components/extras/WalletExtras";
 import { api, currentPicks, daysToNextDay, feeText, ordinal, rewardLines, slotsFor, todayISO, usd } from "@/components/wallet/wallet-utils";
 
@@ -73,6 +77,10 @@ function WalletSkeleton() {
 }
 
 function WalletView() {
+  const { data: session } = useSession();
+  const email = session?.user?.email ?? "";
+  const [deadlines, setDeadlines] = useState<{ list: Deadline[]; urgent: number } | null>(null);
+  const [deadlinesFailed, setDeadlinesFailed] = useState(false);
   const [cards, setCards] = useState<WalletCard[] | null>(null);
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -102,16 +110,30 @@ function WalletView() {
     } else if (r.status === 401) setUnauth(true);
     else setLoadError(r.error);
   }, []);
-  const load = useCallback(async () => apply(await fetchWallet()), [apply]);
+  // one extra request, started next to /api/wallet; a failure only hides the panel
+  const applyDeadlines = useCallback((r: Awaited<ReturnType<typeof fetchDeadlines>>) => {
+    if (r.ok) {
+      setDeadlines({ list: r.data.deadlines, urgent: r.data.counts.overdue + r.data.counts.urgent });
+      setDeadlinesFailed(false);
+      if (email) publishCounts(email, r.data.counts);
+    } else setDeadlinesFailed(true);
+  }, [email]);
+  const load = useCallback(async () => {
+    const [w, d] = await Promise.all([fetchWallet(), fetchDeadlines()]);
+    apply(w);
+    applyDeadlines(d);
+  }, [apply, applyDeadlines]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await fetchWallet();
-      if (!cancelled) apply(r);
+      const [r, d] = await Promise.all([fetchWallet(), fetchDeadlines()]);
+      if (cancelled) return;
+      apply(r);
+      applyDeadlines(d);
     })();
     return () => { cancelled = true; };
-  }, [apply]);
+  }, [apply, applyDeadlines]);
 
   const visible = useMemo(() => {
     if (!cards) return [];
@@ -190,7 +212,15 @@ function WalletView() {
         </div>
       )}
 
+      {deadlines === null && !deadlinesFailed && !unauth ? (
+        <div className="skeleton h-40" aria-hidden />
+      ) : (
+        deadlines && <UpcomingPanel deadlines={deadlines.list} urgent={deadlines.urgent} />
+      )}
+
       <SummaryStrip loading={loading} summary={summary} cards={cards ?? []} />
+
+      {cards && cards.length > 0 && <QuickLinks cards={cards} today={today} />}
 
       {loadError && (
         <div role="alert" className="notice notice-error flex flex-wrap items-center justify-between gap-2">
@@ -299,6 +329,30 @@ function WalletView() {
         />
       )}
     </div>
+  );
+}
+
+function QuickLinks({ cards, today }: { cards: WalletCard[]; today: string }) {
+  const r = rule524(cards, today);
+  return (
+    <nav aria-label="More tools" className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+      <Link href="/wallet/cheatsheet" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2">
+        <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><ClipboardList size={17} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Cheat sheet</span>
+          <span className="block truncate text-[12.5px] text-ink-mute">Which of my cards to use, per category</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+      </Link>
+      <Link href="/wallet/upcoming#524" data-testid="rule524-link" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2">
+        <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><CreditCard size={17} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Chase 5/24: {r.count} of 5</span>
+          <span className="block truncate text-[12.5px] text-ink-mute">{r.unknownDates > 0 ? `${r.unknownDates} card${r.unknownDates === 1 ? " has" : "s have"} no opening date` : "Community rule of thumb"}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+      </Link>
+    </nav>
   );
 }
 
