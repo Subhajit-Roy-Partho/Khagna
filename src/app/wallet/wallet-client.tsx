@@ -13,6 +13,7 @@ import ImportSheet from "@/components/wallet/ImportSheet";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
 import InsightsPanel from "@/components/wallet/InsightsPanel";
+import OnboardingChecklist from "@/components/wallet/OnboardingChecklist";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
 import WalletExtras, { useMyExtras } from "@/components/extras/WalletExtras";
 import { api, currentPicks, daysToNextDay, feeText, ordinal, rewardLines, slotsFor, todayISO, usd } from "@/components/wallet/wallet-utils";
@@ -191,6 +192,7 @@ function WalletView() {
       )}
 
       <SummaryStrip loading={loading} summary={summary} cards={cards ?? []} />
+      {cards && !loadError && <OnboardingChecklist cards={cards} extras={myExtras.extras} onAdd={() => setAddOpen(true)} />}
 
       {loadError && (
         <div role="alert" className="notice notice-error flex flex-wrap items-center justify-between gap-2">

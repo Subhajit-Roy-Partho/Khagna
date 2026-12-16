@@ -14,6 +14,7 @@ import { hasActiveSignup } from "@/lib/signup-bonus";
 import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
 import { fmtDate, webHref } from "@/components/wallet/wallet-utils";
 import ExtraCard from "@/components/extras/ExtraCard";
+import { CompareBar, CompareToggle } from "@/components/cards/CompareControls";
 import type { Extra } from "@/components/extras/types";
 import {
   CATEGORIES, genericFor, merchantById, merchantsFor, money, rankCards, formatRate, rewardLabel, searchMerchants,
@@ -118,7 +119,9 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
     const sp = new URLSearchParams();
     if (merchant.generic) sp.set("cat", merchant.category);
     else sp.set("store", merchant.id);
-    window.history.replaceState(null, "", `/cards?${sp}`);
+    // keep the router's own history state: on a direct page load this effect runs before Next patches history, and
+    // replacing the state with null would make Back ignore the entry (it showed the previous page under a /cards URL)
+    window.history.replaceState(window.history.state, "", `/cards?${sp}`);
   }, [merchant]);
 
   // Signed-in: the user's real cards replace their catalog twins (picked categories,
@@ -377,6 +380,7 @@ export default function CardFinder({ initialStore, initialCat }: { initialStore?
       </div>
 
       {isAdmin && <AddCardForm />}
+      <CompareBar />
     </div>
   );
 }
@@ -644,7 +648,10 @@ function TopPick({ r, extras, merchant, spend, mine, wallet, signedIn, busy, onM
           This card pays up to {formatRate(Number(r.hiddenConditional.benefit.reward_rate), String(r.hiddenConditional.benefit.reward_type))} when it&apos;s your top or rotating category. Turn on rotating offers in Ranking options to include it.
         </p>
       )}
-      <div className="border-t border-line px-5 py-3"><CardActions r={r} mine={mine} wallet={wallet} signedIn={signedIn} busy={busy} onMine={onMine} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
+        <CardActions r={r} mine={mine} wallet={wallet} signedIn={signedIn} busy={busy} onMine={onMine} />
+        <CompareToggle cardId={r.card.id} name={r.card.name} />
+      </div>
     </article>
   );
 }
@@ -671,12 +678,11 @@ function CardRowItem({ r, extras, rank, spend, open, onToggle, mine, wallet, sig
         </span>
         <ChevronDown size={16} className={`shrink-0 text-ink-mute transition ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {(hasBonus && !open) || extras.length > 0 ? (
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 pb-3 sm:pl-[4.25rem]">
-          {hasBonus && !open && <div className="min-w-0 flex-1"><SignupBlock card={r.card} wallet={wallet} detailed={false} /></div>}
-          <ExtrasPill n={extras.length} cardId={r.card.id} />
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 pb-2 sm:pl-[4.25rem]">
+        {hasBonus && !open && <div className="min-w-0 flex-1"><SignupBlock card={r.card} wallet={wallet} detailed={false} /></div>}
+        <ExtrasPill n={extras.length} cardId={r.card.id} />
+        <CompareToggle cardId={r.card.id} name={r.card.name} className="ml-auto" />
+      </div>
       {open && (
         <div className="grid gap-3 border-t border-line bg-canvas px-4 py-4 sm:pl-[4.25rem]">
           <p className="text-sm text-ink-soft">{r.best.benefit.description}</p>

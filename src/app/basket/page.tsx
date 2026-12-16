@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { convertPrice } from "@/lib/units";
 import { loadLoc } from "@/lib/location-pref";
 import { haversineKm, optimizeBasket, type BasketOption } from "@/lib/geo";
 import { MapPin, Plus, Trophy, X } from "lucide-react";
+import PayWithCard from "@/components/basket/PayWithCard";
 
 type Found = { item: { id: number; name_en: string }; options: Record<string, unknown>[] };
 
@@ -136,8 +137,8 @@ export default function BasketPage() {
       </div>
 
       {plans.map((p, i) => (
+        <Fragment key={i}>
         <article
-          key={i}
           className={`surface surface-pad ${i === 0 ? "border-brand-line bg-brand-soft" : ""}`}
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -168,6 +169,8 @@ export default function BasketPage() {
             ))}
           </ul>
         </article>
+        {i === 0 && <PayWithCard total={p.subtotal} />}
+        </Fragment>
       ))}
     </motion.div>
   );
