@@ -200,6 +200,8 @@ const RE = {
   direct: /direct/i,
   streaming: /streaming|phone plan/i,
   drugstore: /drugstore|pharmac/i,
+  // rent / mortgage rewards only apply to housing payments: never a rate for everyday purchases
+  housing: /\b(rent|mortgage)\b/i,
 };
 
 const RETAIL_BRANDS: [RegExp, string[]][] = [
@@ -240,8 +242,11 @@ export function matchBenefit(b: BenefitRow, m: Merchant): BenefitMatch | null {
   const place = String(b.merchant_place || "any").toLowerCase().trim();
   const notes: string[] = [];
 
+  if (RE.housing.test(desc)) return null;
+
   const baseline = cat === "other" || RE.everyPurchase.test(desc);
-  if (baseline) return { benefit: b, baseline: true, conditional: false, notes };
+  // a "category: other" row that is really a choice / rotating bonus is conditional, not a flat rate
+  if (baseline) return { benefit: b, baseline: true, conditional: RE.conditional.test(desc), notes };
 
   const conditional = RE.conditional.test(desc);
 
@@ -347,6 +352,7 @@ export type SortMode = "rate" | "value";
 function baseEffRateOf(card: CardRow, benefits: BenefitRow[]): number {
   let r = 0;
   for (const b of benefits) {
+    if (RE.housing.test(String(b.description || "")) || RE.conditional.test(String(b.description || ""))) continue;
     if (String(b.category).toLowerCase() === "other" || RE.everyPurchase.test(String(b.description || ""))) {
       r = Math.max(r, (Number(b.reward_rate) || 0) * pointValueCents(card, String(b.reward_type)));
     }
