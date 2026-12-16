@@ -76,7 +76,7 @@ Only normalised rows are stored (date, merchant text, amount, category, note, la
 
 - Routes: `/wallet/transactions` and `/wallet/analysis`; components in `src/components/transactions/` (see docs/11 for the list). Wallet home links to both; the per-card Transactions tab links to `/wallet/transactions?card=<id>&range=all`.
 - Parsing stays in the browser (`parse-upload.ts` wraps `txn-csv`, `txn-ofx`, `txn-qif`, js-yaml/JSON); only normalised `ImportRow`s are posted, in chunks of 500 (dry run: 1000).
-- The "apply to N similar" count in the edit sheet is an estimate (search on the normalised merchant text); the authoritative number is what `POST /api/wallet/rules/apply` reports after the rule is created.
+- The "apply to N similar" count in the edit sheet is an estimate (search on the normalised merchant text); the authoritative number is `updated_similar` in the PATCH response (`apply_similar` + `create_rule`).
 - The list never holds more than the pages the user loaded; totals come from the server (`total`, `sum`).
 - Charts follow the dataviz guidance: categorical hues in fixed order (never cycled; the 7th series is gray Other), values printed on every bar, 2 px surface gap between stacked segments, rounded data ends anchored to the baseline, tap/hover/focus readout, table view for accessibility and for the low-contrast hues.
 
