@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FileUp, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Check, ExternalLink, FileUp, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/card-match";
 import { analyzeCsv, toTransactions, type CsvFormat, type CsvMapping } from "@/lib/txn-csv";
 import type { Txn } from "@/lib/wallet-types";
@@ -142,6 +143,7 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
           <button type="button" className="btn btn-secondary btn-sm" aria-expanded={panel === "import"} onClick={() => setPanel(panel === "import" ? "" : "import")}>
             <FileUp size={16} aria-hidden /> Import CSV
           </button>
+          <Link href={`/wallet/transactions?card=${cardId}&range=all`} className="btn btn-secondary btn-sm"><ExternalLink size={16} aria-hidden /> Open in all transactions</Link>
           <button type="button" className={`btn btn-sm ${confirmAll ? "btn-danger" : "btn-ghost"}`} onClick={deleteAll} disabled={!current?.total && !confirmAll}>
             <Trash2 size={16} aria-hidden /> {confirmAll ? "Confirm delete all" : "Delete all"}
           </button>

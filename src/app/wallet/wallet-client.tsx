@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
-  AlertTriangle, ChevronRight, CreditCard, Download, FileSpreadsheet, Plus, Search, Smartphone, Trash2, Upload, Wallet,
+  AlertTriangle, BarChart3, ChevronRight, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
 } from "lucide-react";
 import { getOwned } from "@/lib/owned-cards";
 import { HOLDER_TYPES, type WalletCard, type WalletSummary } from "@/lib/wallet-types";
@@ -250,6 +250,27 @@ function WalletView() {
 
       {cards && cards.length > 0 && (
         <WalletExtras extras={myExtras.extras} setExtras={myExtras.setExtras} error={myExtras.error} onRetry={() => void myExtras.reload()} cards={cards} />
+      )}
+
+      {cards && cards.length > 0 && (
+        <section aria-label="Transactions and analysis" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+          <Link href="/wallet/transactions" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
+            <span className="icon-tile shrink-0" aria-hidden><ListChecks size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Transactions</span>
+              <span className="block text-[13px] text-ink-mute">Upload statements, label and fix every card&apos;s spending.</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+          </Link>
+          <Link href="/wallet/analysis" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
+            <span className="icon-tile shrink-0" aria-hidden><BarChart3 size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Analysis</span>
+              <span className="block text-[13px] text-ink-mute">Categories, merchants, subscriptions, caps, fees versus rewards.</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+          </Link>
+        </section>
       )}
 
       {cards && cards.length > 0 && <InsightsPanel />}
