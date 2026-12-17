@@ -38,3 +38,12 @@ API: the normal card fields on `POST /api/wallet` and `PATCH /api/wallet/[id]`; 
 
 Finder: cards with an active catalog bonus are highlighted (badge, border, offer line, filter). Wallet: progress bar and
 deadline warning on each tile and in the summary. Card page: bonus panel with edit and "track this bonus".
+
+## Not pursuing (2026-12-16)
+
+A holder can mark a sign-up bonus **Not pursuing** (wallet card -> Overview -> Sign-up bonus, button "Not pursuing"; "Pursue it again" reverses it).
+- Column `user_cards.bonus_skipped` (0/1), `PATCH /api/wallet/[id] { bonus_skipped: true }`, also agent-writable (`wallet:write`).
+- `bonusProgress` returns `status: "skipped"` (a bonus already received stays `done`); the entered target, reward and progress are kept.
+- Skipped bonuses are left out of "Coming up" (`buildDeadlines`), the wallet tile, the finder highlight and the finder "Sign-up bonus" count for that card.
+- Import/export: `signup_bonus.skipped: true` in the YAML/JSON file (docs/15).
+- Catalog-level: this is per wallet card. A card you do not own has no per-user switch (nothing is stored for guests).

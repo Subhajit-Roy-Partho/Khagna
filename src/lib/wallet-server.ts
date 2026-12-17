@@ -40,6 +40,7 @@ function toUserCard(r: Row): UserCard {
     bonus_deadline_assumed: Number(r.bonus_deadline_assumed ?? 0) === 1,
     bonus_spent: n(r.bonus_spent),
     bonus_done: Number(r.bonus_done ?? 0) ? 1 : 0,
+    bonus_skipped: Number(r.bonus_skipped ?? 0) ? 1 : 0,
     created_at: String(r.created_at ?? ""),
     updated_at: String(r.updated_at ?? ""),
   };

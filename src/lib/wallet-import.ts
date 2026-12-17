@@ -443,10 +443,10 @@ const emptyCounts = (): ImportCounts => {
 // Optional per-card object { text, reward, target_spend, deadline, spent, done } that maps onto the
 // user_cards columns bonus_text, bonus_reward, bonus_target_spend, bonus_deadline, bonus_spent, bonus_done.
 // The values are validated by parseUserCardFields (same rules as the normal API).
-const BONUS_KEYS = new Set(["text", "reward", "target_spend", "deadline", "spent", "done"]);
-const BONUS_COLUMN: Record<string, string> = { text: "bonus_text", reward: "bonus_reward", target_spend: "bonus_target_spend", deadline: "bonus_deadline", spent: "bonus_spent", done: "bonus_done" };
+const BONUS_KEYS = new Set(["text", "reward", "target_spend", "deadline", "spent", "done", "skipped"]);
+const BONUS_COLUMN: Record<string, string> = { text: "bonus_text", reward: "bonus_reward", target_spend: "bonus_target_spend", deadline: "bonus_deadline", spent: "bonus_spent", done: "bonus_done", skipped: "bonus_skipped" };
 const BONUS_COLUMNS = Object.values(BONUS_COLUMN);
-export type SignupBonus = { text: string; reward: string; target_spend: number | null; deadline: string; spent: number | null; done: boolean };
+export type SignupBonus = { text: string; reward: string; target_spend: number | null; deadline: string; spent: number | null; done: boolean; skipped?: boolean };
 
 /** Raw `signup_bonus` map -> bonus_* entries for parseUserCardFields. Problems go to m.errors. */
 function bonusToFields(raw: unknown, path: string, m: Msgs): Obj {
@@ -729,6 +729,7 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
       if (has(clean, "bonus_spent")) clean.bonus_spent = cleanNum(clean.bonus_spent);
       if (has(clean, "bonus_deadline")) clean.bonus_deadline = strictDate(clean.bonus_deadline, "signup_bonus.deadline");
       if (has(clean, "bonus_done")) clean.bonus_done = toFlag(clean.bonus_done, "signup_bonus.done");
+      if (has(clean, "bonus_skipped")) clean.bonus_skipped = toFlag(clean.bonus_skipped, "signup_bonus.skipped");
     } catch (e) {
       m.errors.push(`${path}.signup_bonus: ${(e as Error).message}`);
       return finish();
@@ -748,7 +749,7 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
       if (hasBonus) {
         plan.signup_bonus = {
           text: String(fullFields.bonus_text ?? ""), reward: String(fullFields.bonus_reward ?? ""), target_spend: (fullFields.bonus_target_spend as number | null) ?? null,
-          deadline: String(fullFields.bonus_deadline ?? ""), spent: (fullFields.bonus_spent as number | null) ?? null, done: Number(fullFields.bonus_done) === 1,
+          deadline: String(fullFields.bonus_deadline ?? ""), spent: (fullFields.bonus_spent as number | null) ?? null, done: Number(fullFields.bonus_done) === 1, skipped: Number(fullFields.bonus_skipped) === 1,
         };
       }
     } catch (e) {
@@ -1273,6 +1274,7 @@ export async function buildWalletExportDoc(email: string): Promise<Record<string
     const bonus = pruneEmpty({
       text: c.bonus_text, reward: c.bonus_reward, target_spend: c.bonus_target_spend, deadline: c.bonus_deadline_assumed ? "" : c.bonus_deadline, spent: c.bonus_spent,
       done: Number(c.bonus_done) === 1 ? true : null,
+      skipped: Number(c.bonus_skipped) === 1 ? true : null,
     });
     if (Object.keys(bonus).length) entry.signup_bonus = bonus;
     const choices: Record<string, unknown> = {};

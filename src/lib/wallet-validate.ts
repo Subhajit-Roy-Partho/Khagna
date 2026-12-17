@@ -91,6 +91,7 @@ export function parseUserCardFields(b: Record<string, unknown>, partial: boolean
   take("bonus_deadline", () => dateStr(b.bonus_deadline, "Bonus deadline"));
   take("bonus_spent", () => nullableNum(b.bonus_spent, "Bonus spent", 0, 10_000_000));
   take("bonus_done", () => (b.bonus_done === true || b.bonus_done === 1 || b.bonus_done === "1" || b.bonus_done === "true" ? 1 : 0));
+  take("bonus_skipped", () => (b.bonus_skipped === true || b.bonus_skipped === 1 || b.bonus_skipped === "1" || b.bonus_skipped === "true" ? 1 : 0));
   if (has("custom_name")) out.custom_name = noCardNumber(str(b.custom_name, 80), "Name");
   if (has("custom_bank")) out.custom_bank = str(b.custom_bank, 80);
   if (has("custom_fee")) out.custom_fee = num(b.custom_fee, "Annual fee", 0, 5000);

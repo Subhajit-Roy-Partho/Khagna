@@ -44,6 +44,8 @@ export type UserCard = {
   bonus_deadline_assumed: boolean;
   bonus_spent: number | null; // manual override; null = computed from transactions since opened_on
   bonus_done: number; // 0 | 1
+  /** 1 = the holder decided not to pursue the sign-up bonus: hidden from highlights and deadlines */
+  bonus_skipped: number; // 0 | 1
   created_at: string;
   updated_at: string;
 };

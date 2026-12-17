@@ -3,7 +3,7 @@
 import type { CardRow } from "./card-match";
 import type { UserCard } from "./wallet-types";
 
-export type BonusStatus = "active" | "done" | "expired" | "upcoming";
+export type BonusStatus = "active" | "done" | "expired" | "upcoming" | "skipped";
 
 export type BonusProgress = {
   text: string;
@@ -145,7 +145,7 @@ export function withBonusDeadlineDefault<T extends Record<string, unknown>>(
  * target and window fill the gaps. `autoSpent` = purchases since opened_on.
  */
 export function bonusProgress(
-  uc: Pick<UserCard, "bonus_text" | "bonus_reward" | "bonus_target_spend" | "bonus_deadline" | "bonus_spent" | "bonus_done" | "opened_on"> & { bonus_deadline_assumed?: boolean; created_at?: string },
+  uc: Pick<UserCard, "bonus_text" | "bonus_reward" | "bonus_target_spend" | "bonus_deadline" | "bonus_spent" | "bonus_done" | "opened_on"> & { bonus_deadline_assumed?: boolean; bonus_skipped?: number; created_at?: string },
   catalog: Pick<CardRow, "signup_text" | "signup_amount" | "signup_type" | "signup_spend" | "signup_days"> | null,
   autoSpent: number,
   today = new Date().toISOString().slice(0, 10)
@@ -173,6 +173,7 @@ export function bonusProgress(
   const done = !!uc.bonus_done || (target > 0 && spent >= target);
   let status: BonusStatus = "active";
   if (done) status = "done";
+  else if (uc.bonus_skipped) status = "skipped";
   else if (daysLeft !== null && daysLeft < 0) status = "expired";
   else if (uc.opened_on && uc.opened_on > today) status = "upcoming";
   const live = status === "active" && daysLeft !== null && daysLeft > 0;

@@ -62,7 +62,7 @@ Card fields (all optional, same rules as `POST /api/wallet`, see `docs/08-wallet
 calendar dates. Numbers may be written `"$1,500"`.
 
 `signup_bonus` (optional map; maps to the card columns `bonus_text`, `bonus_reward`,
-`bonus_target_spend`, `bonus_deadline`, `bonus_spent`, `bonus_done`):
+`bonus_target_spend`, `bonus_deadline`, `bonus_spent`, `bonus_done`, `bonus_skipped`):
 
 | Key | Column | Rule |
 |---|---|---|
@@ -72,6 +72,7 @@ calendar dates. Numbers may be written `"$1,500"`.
 | `deadline` | `bonus_deadline` | `YYYY-MM-DD` |
 | `spent` | `bonus_spent` | 0..10,000,000; leave out to let Khagna compute it from transactions |
 | `done` | `bonus_done` | `true`/`false` |
+| `skipped` | `bonus_skipped` | `true`/`false` (the holder is not pursuing this bonus; hidden from highlights and deadlines) |
 
 A file without `signup_bonus` never clears an existing bonus, even with "replace".
 

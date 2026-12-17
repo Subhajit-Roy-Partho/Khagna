@@ -23,6 +23,7 @@ export function paceText(b: Bonus): string {
 
 export function BonusStatusBadge({ b }: { b: Bonus }) {
   if (b.status === "done") return <span className="badge badge-brand"><CheckCircle2 size={11} aria-hidden /> Bonus earned</span>;
+  if (b.status === "skipped") return <span className="badge">Not pursuing</span>;
   if (b.status === "expired") return <span className="badge">Expired</span>;
   if (b.status === "upcoming") return <span className="badge badge-blue">Starts later</span>;
   return bonusWarn(b)
@@ -32,7 +33,7 @@ export function BonusStatusBadge({ b }: { b: Bonus }) {
 
 export default function BonusProgress({ bonus: b, label = "Sign-up bonus progress" }: { bonus: Bonus; label?: string }) {
   const warn = bonusWarn(b);
-  const tone = b.status === "done" ? "bg-emerald-600" : b.status === "expired" ? "bg-slate-400" : warn ? "bg-amber-500" : "bg-brand";
+  const tone = b.status === "done" ? "bg-emerald-600" : b.status === "expired" || b.status === "skipped" ? "bg-slate-400" : warn ? "bg-amber-500" : "bg-brand";
   const spendText = b.target > 0 ? `${usd(b.spent)} of ${usd(b.target)}` : b.status === "done" ? "Received" : "No spend target";
   const dl = b.status === "active" ? daysLeftText(b) : "";
   const pace = paceText(b);
@@ -52,6 +53,7 @@ export default function BonusProgress({ bonus: b, label = "Sign-up bonus progres
       <p className="tnum flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-ink-soft">
         <span className="font-medium text-ink">{spendText}</span>
         {b.status === "done" && <span className="font-medium text-emerald-700">· Done</span>}
+        {b.status === "skipped" && <span>· Not pursuing</span>}
         {b.status === "expired" && <span>· Expired {fmtDate(b.deadline)}</span>}
         {b.status === "upcoming" && <span>· not started yet</span>}
         {dl && <span className={warn ? "font-semibold text-amber-800" : ""}>· {dl}</span>}

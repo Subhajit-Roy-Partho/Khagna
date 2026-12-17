@@ -453,7 +453,7 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
         {dueSoon && <span className="badge badge-amber">Due {dueIn === 0 ? "today" : `in ${dueIn} day${dueIn === 1 ? "" : "s"}`}</span>}
       </div>
 
-      {c.bonus && (
+      {c.bonus && c.bonus.status !== "skipped" && (
         <div className={`rounded-lg border p-2.5 ${c.bonus.status === "done" ? "border-emerald-200 bg-emerald-50/60" : c.bonus.status === "expired" ? "border-line bg-slate-50" : "border-amber-200 bg-amber-50/60"}`}>
           <p className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-[12px] font-semibold text-ink">
             <span className="truncate">{c.bonus.reward ? `${c.bonus.reward} sign-up bonus` : "Sign-up bonus"}</span>

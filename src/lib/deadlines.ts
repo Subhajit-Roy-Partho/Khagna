@@ -75,7 +75,7 @@ export function buildDeadlines(
 
   for (const c of active) {
     const b = c.bonus;
-    if (b && b.status !== "done" && valid(b.deadline)) {
+    if (b && b.status !== "done" && b.status !== "skipped" && valid(b.deadline)) {
       const need = b.target > 0 && b.remaining > 0 ? `spend ${money(b.remaining)} more` : "finish the requirement";
       push({
         id: `bonus-${c.id}`, kind: "bonus", date: b.deadline, title: `Sign-up bonus ends: ${b.reward || b.text || "bonus"}`,

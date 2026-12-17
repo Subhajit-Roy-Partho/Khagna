@@ -2,7 +2,7 @@
 // Sign-up bonus on the card Overview: tracked progress, an edit sheet, and "Track this bonus"
 // for catalog cards that advertise one. Fields map to bonus_* on PATCH /api/wallet/[id].
 import { useState } from "react";
-import { Gift, Pencil, Plus } from "lucide-react";
+import { EyeOff, Gift, Pencil, Plus, RotateCcw } from "lucide-react";
 import { hasActiveSignup } from "@/lib/signup-bonus";
 import type { WalletCard } from "@/lib/wallet-types";
 import BonusProgress, { BonusStatusBadge } from "@/components/wallet/BonusProgress";
@@ -42,6 +42,26 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
         </button>
         {editOpen && <BonusEditSheet card={card} onClose={() => setEditOpen(false)} reload={reload} notify={notify} />}
       </div>
+    );
+  }
+
+  if (card.bonus_skipped) {
+    const reward = b?.reward || (offer ? catalogReward(offer) : "");
+    return (
+      <section aria-labelledby="bonus-h" className="rounded-xl border border-line bg-slate-50 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 id="bonus-h" className="section-title flex items-center gap-2 text-ink-soft"><Gift size={16} className="text-slate-500" aria-hidden /> Sign-up bonus</h2>
+          <span className="badge">Not pursuing</span>
+        </div>
+        <p className="mt-2 text-sm text-ink-soft">
+          {reward ? `${reward}: ` : ""}you chose not to pursue this bonus. It is hidden from highlights and deadlines, and your progress is kept.
+        </p>
+        <div className="mt-3">
+          <button type="button" className="btn btn-secondary btn-sm min-h-11" disabled={busy} onClick={() => void patch({ bonus_skipped: 0 }, "Pursuing this bonus again.")}>
+            <RotateCcw size={14} aria-hidden /> Pursue it again
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -95,6 +115,9 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
             ) : (
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void patch({ bonus_done: 1 }, "Bonus marked as received.")}>Mark as received</button>
             )}
+            <button type="button" className="btn btn-ghost btn-sm min-h-11" disabled={busy} onClick={() => void patch({ bonus_skipped: 1 }, "Marked as not pursuing.")}>
+            <EyeOff size={14} aria-hidden /> Not pursuing
+            </button>
           </div>
         </div>
       ) : (
@@ -102,7 +125,12 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3">
             <CatalogBonusText c={offer} />
             <div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setTrackOpen(true)}>Track this bonus</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setTrackOpen(true)}>Track this bonus</button>
+                <button type="button" className="btn btn-ghost btn-sm min-h-11" disabled={busy} onClick={() => void patch({ bonus_skipped: 1 }, "Marked as not pursuing.")}>
+                <EyeOff size={14} aria-hidden /> Not pursuing
+            </button>
+              </div>
             </div>
           </div>
         )

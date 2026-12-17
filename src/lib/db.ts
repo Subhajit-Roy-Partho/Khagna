@@ -456,7 +456,7 @@ export async function migrate() {
   const uc2cols = new Set(uc2.rows.map((r) => String((r as unknown as Record<string, unknown>).name)));
   for (const [col, def] of [
     ["bonus_text", "TEXT DEFAULT ''"], ["bonus_reward", "TEXT DEFAULT ''"], ["bonus_target_spend", "REAL"],
-    ["bonus_deadline", "TEXT DEFAULT ''"], ["bonus_spent", "REAL"], ["bonus_done", "INTEGER DEFAULT 0"],
+    ["bonus_deadline", "TEXT DEFAULT ''"], ["bonus_spent", "REAL"], ["bonus_done", "INTEGER DEFAULT 0"], ["bonus_skipped", "INTEGER DEFAULT 0"],
     ["bonus_deadline_assumed", "INTEGER DEFAULT 0"],
   ] as const) {
     if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
