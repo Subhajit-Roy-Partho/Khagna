@@ -23,6 +23,7 @@ import { effectiveSignupExpiry, hasActiveSignup } from "@/lib/signup-bonus";
 import CatalogBonusText from "@/components/wallet/SignupOffer";
 import CommunityOffers from "@/components/wallet/CommunityOffers";
 import { fmtDate } from "@/components/wallet/wallet-utils";
+import CycleCalendar from "@/components/cycles/CycleCalendar";
 import ExtrasSection from "@/components/extras/ExtrasSection";
 import SuggestButton from "@/components/extras/SuggestButton";
 
@@ -45,6 +46,8 @@ export default function CardDetailClient({
   const { data: session } = useSession();
   const router = useRouter();
   const authed = !!session?.user;
+  // catalog editing (benefits, details, images) is admin-only on the server; other users do not get the forms
+  const isAdmin = session?.user?.role === "admin";
   const [mine, setMine] = useState(() => getOwned().includes(Number(card.id)));
   const [ben, setBen] = useState({ category: "grocery", merchant_place: "supermarkets", reward_rate: "5", reward_type: "cashback", cap: "", description: "" });
   const [msg, setMsg] = useState("");
@@ -182,6 +185,8 @@ export default function CardDetailClient({
                   Apply
                 </a>
               )}
+              {isAdmin && (
+              <>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(f); }} />
               <button
                 type="button"
@@ -192,6 +197,8 @@ export default function CardDetailClient({
                 <Camera size={14} aria-hidden />
                 {imgBusy ? "Uploading…" : String(card.image_url || "") ? "Replace card image" : "Add card image"}
               </button>
+              </>
+              )}
             </div>
           </div>
           <button
@@ -302,14 +309,18 @@ export default function CardDetailClient({
               </div>
             </li>
           ))}
-          {benefits.length === 0 && <li className="py-3 text-ink-soft">No benefits listed yet — add the first one below.</li>}
+          {benefits.length === 0 && <li className="py-3 text-ink-soft">No benefits listed yet.</li>}
         </ul>
       </section>
+
+      <CycleCalendar cardId={Number(card.id)} />
 
       <ExtrasSection cardId={Number(card.id)} bank={String(card.bank || "")} />
 
       <CommunityOffers cardId={Number(card.id)} />
 
+      {isAdmin && (
+      <>
       <section className="surface surface-pad">
         <h2 className="section-title flex flex-wrap items-center gap-1.5">
           <Plus size={16} className="text-brand-strong" aria-hidden />
@@ -401,6 +412,8 @@ export default function CardDetailClient({
           <p className={`mt-3 ${editMsg === "Saved ✓" ? "notice notice-info" : "notice notice-error"}`} role="status">{editMsg}</p>
         )}
       </section>
+      </>
+      )}
     </motion.div>
   );
 }

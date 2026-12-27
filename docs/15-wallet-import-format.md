@@ -105,7 +105,7 @@ entertainment other; `place` one of `any`, `supermarkets`, `grocery`, `wholesale
 | `activated_on` | `YYYY-MM-DD` |
 | `used`, `used_on` | `true`/`false` and date |
 | `notes` | max 500; the AI-agent prompt asks for `Source: <site> > <page>` here |
-| `share` | default `true`: terms of an offer on a **catalog** card are submitted anonymously to the community list after a successful import (never `notes`, never identity). `false` keeps it private. Expired offers are not shared. |
+| `share` | default `false` (opt-in): `true` submits the terms of an offer on a **catalog** card anonymously to the community list after a successful import (never `notes`, never identity). Left out or `false` keeps it private. Expired offers are not shared. |
 | `source` | `manual` or `import` (default `import`); `community` is stored as `import`. Never changes an existing offer. |
 
 ## How items are matched and applied

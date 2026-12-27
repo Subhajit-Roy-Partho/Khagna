@@ -8,7 +8,7 @@ Code: `src/lib/community-offers.ts` (logic), `src/app/api/offers/community/route
 
 | Table | Purpose |
 | --- | --- |
-| `user_card_offers` | a member's own offers (private). Columns used here: `merchant`, `activation_required`, `share` (1 = may be shared, default 1), `community_id` (the shared row this offer reported, or NULL) |
+| `user_card_offers` | a member's own offers (private). Columns used here: `merchant`, `activation_required`, `share` (1 = may be shared, default 0: opt-in), `community_id` (the shared row this offer reported, or NULL) |
 | `community_offers` | one row per distinct offer: `card_id` (catalog `cards.id`), `merchant_key` (lower-case alphanumerics of the merchant, or of the title when there is no merchant), `merchant`, `title`, `kind` (`credit`/`offer`/`perk`), `amount`, `min_spend`, `max_reward`, `expires_on`, `activation_required`, `fingerprint`, `status`, `admin_note`, `first_seen`, `last_seen`. `UNIQUE(card_id, merchant_key, fingerprint)` |
 | `community_offer_reports` | one row per reporter per offer: `community_id`, `reporter_hash`, `created_at`. `UNIQUE(community_id, reporter_hash)`. `report_count` is `COUNT(*)` of these rows |
 | `community_offer_actions` | rate-limit log (`reporter_hash`, `created_at`), one row per report that was added; rows older than 2 days are pruned. Kept separate so withdrawing a report cannot reset the limit |
@@ -30,7 +30,7 @@ Shared: card catalog id, merchant, title, kind, amount, min spend, max reward, e
 
 - The reporter is stored only as `HMAC-SHA256(lower-cased e-mail, NEXTAUTH_SECRET)` (a fixed development fallback is used when the secret is unset). No e-mail or user id is in any community table, and the API never returns who reported.
 - The link from a member to the shared row lives only in the member's own private `user_card_offers.community_id`.
-- Only offers on catalog cards (`card_id` not null) with `share=1` are submitted. The wallet form shows a checkbox, default on: "Share this offer with the community (no personal info is shared)".
+- Only offers on catalog cards (`card_id` not null) with `share=1` are submitted. The wallet form shows a checkbox, default OFF (opt-in; a targeted offer can identify a person): "Share this offer with the community (no personal info is shared)".
 - All text is cleaned (control, bidi and zero-width characters and HTML removed, whitespace collapsed, 120 characters for the title and 80 for the merchant) and refused if it looks like a card number (13 to 19 digits), an e-mail address or a US phone number.
 - If a member sets `share=0` on an offer, their report is withdrawn. Changing the terms of a shared offer withdraws the old report and reports the new terms. Deleting an offer does not withdraw the report (the deal may simply have been used up).
 

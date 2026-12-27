@@ -1,8 +1,10 @@
 // "Coming up": every dated thing in a wallet in one sorted list (sign-up bonus deadlines,
 // offer / extra-benefit expiries, annual fees, payment due dates). Pure functions, no I/O.
 import type { WalletCard, UserOffer } from "./wallet-types";
+import { getCardOptions } from "./card-options";
+import { cycleLabel, periodBounds, periodLabel, periodOf } from "./cycles";
 
-export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due";
+export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due" | "activate" | "pick";
 export type Urgency = "overdue" | "urgent" | "soon" | "later";
 
 export type Deadline = {
@@ -98,6 +100,47 @@ export function buildDeadlines(
         id: `due-${c.id}`, kind: "payment_due", date: nextDayOfMonth(c.due_day, today), title: "Payment due",
         detail: c.balance ? `Balance ${money(c.balance)} as of ${c.balance_as_of || "last entry"}.` : "Pay the statement balance to avoid interest.",
         cardName: c.display_name, userCardId: c.id, approx: false,
+      });
+    }
+  }
+
+  // Bonus categories (docs/24): activate the live / announced cycle, and choose this period's own pick.
+  for (const c of active) {
+    if (c.status !== "active" || !c.card) continue;
+    const cyc = c.cycle;
+    if (cyc?.current && cyc.current.activation_required && !cyc.current_activated) {
+      const cur = cyc.current;
+      // activate_by already passed while the cycle is still running: spend before activation earns base rate only
+      const late = valid(cur.activate_by) && cur.activate_by < today;
+      push({
+        id: `activate-${c.id}-${cur.id}`, kind: "activate", date: valid(cur.activate_by) && !late ? cur.activate_by : cur.ends_on,
+        title: `Activate ${cycleLabel(cur)} ${cur.rate}% categories`,
+        detail: `${cur.categories.map((x) => x.label).join(", ")}.${late ? " Activate now: purchases before you activate earn the base rate." : ""}`,
+        cardName: c.display_name, userCardId: c.id, approx: false,
+      });
+    }
+    const nxt = cyc?.next;
+    if (nxt && nxt.activation_required && !cyc.next_activated && diffDays(today, nxt.starts_on) <= 21) {
+      push({
+        id: `activate-${c.id}-${nxt.id}`, kind: "activate", date: valid(nxt.activate_by) ? nxt.activate_by : nxt.ends_on,
+        title: `Activate ${cycleLabel(nxt)} ${nxt.rate}% categories`,
+        detail: `${nxt.categories.map((x) => x.label).join(", ")}. Starts ${nxt.starts_on}.`,
+        cardName: c.display_name, userCardId: c.id, approx: false,
+      });
+    }
+    // a monthly / quarterly pick-your-category slot with nothing chosen for this period
+    for (const slot of getCardOptions(c.card.bank, c.card.name)) {
+      if (slot.period !== "monthly" && slot.period !== "quarterly") continue;
+      if (slot.remind === false) continue;
+      if (slot.key === "rotating" && cyc?.current) continue; // official categories on file: nothing to pick
+      const hasPick = c.user_benefits.some((b) => b.kind === "choice" && b.choice_key.startsWith(`${slot.key}:`) && (!b.valid_to || b.valid_to >= today));
+      if (hasPick) continue;
+      const kind = slot.period === "monthly" ? "month" : "quarter";
+      const p = periodOf(kind, today);
+      push({
+        id: `pick-${c.id}-${slot.key}`, kind: "pick", date: periodBounds(kind, p.year, p.period).ends,
+        title: `Choose your ${slot.rate}${slot.reward_type === "cashback" ? "%" : "x"} category for ${periodLabel(kind, p.year, p.period)}`,
+        detail: "Nothing is selected yet, so the card earns its base rate on everything.", cardName: c.display_name, userCardId: c.id, approx: false,
       });
     }
   }

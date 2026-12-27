@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const session = await getServerSession(authOptions);
   const email = String(session?.user?.email || "").toLowerCase();
-  if (!email) redirect("/signin");
+  if (!email) redirect("/signin?callbackUrl=/admin");
 
   // Role is read from the DB (not the cached JWT) so a demotion applies at once.
   let isAdmin = false;

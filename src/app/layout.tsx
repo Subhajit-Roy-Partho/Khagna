@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import Script from "next/script";
+import Analytics from "@/components/Analytics";
 import Providers from "@/components/Providers";
 import AuthButton from "@/components/AuthButton";
 import { DesktopNav, MobileNav } from "@/components/NavLinks";
@@ -49,18 +49,9 @@ function Nav() {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`h-full ${inter.variable}`}>
-      <head>
-        {/* Google tag (gtag.js) */}
-        <Script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
-        <Script id="gtag-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${GA_ID}');`}
-        </Script>
-      </head>
       <body className="min-h-full flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <Providers>
+        <Analytics id={GA_ID} />
         <Nav />
         <MobileNav />
         <PwaClient />
@@ -70,7 +61,7 @@ gtag('config', '${GA_ID}');`}
             <p>
               <span className="font-semibold text-ink-soft">Khagna</span> · Compare prices. Pay with the right card.
             </p>
-            <p>Reward rates and prices change — verify with the issuer or store before you buy.</p>
+            <p>Reward rates and prices change — verify with the issuer or store before you buy. <Link href="/privacy" className="underline underline-offset-2">Privacy</Link></p>
           </div>
         </footer>
         </Providers>

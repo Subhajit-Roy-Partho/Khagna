@@ -30,6 +30,8 @@ export type ChoiceSlot = {
   /** holder must activate the category with the issuer first */
   activation: boolean;
   options: ChoiceOption[];
+  /** false = the card has a default when nothing is picked, so no "choose your category" reminder (default true) */
+  remind?: boolean;
 };
 
 // Generic list used for rotating / top-category cards.
@@ -45,6 +47,8 @@ export const ROTATING_OPTIONS: ChoiceOption[] = [
   { id: "transit", label: "Transit & rideshare", category: "transit", place: "any" },
   { id: "home", label: "Home improvement", category: "shopping", place: "home" },
   { id: "travel", label: "Travel (flights & hotels)", category: "travel", place: "any" },
+  { id: "fitness", label: "Fitness clubs & gym memberships", category: "entertainment", place: "any" },
+  { id: "live", label: "Live entertainment", category: "entertainment", place: "any" },
 ];
 
 const SLOTS: Record<string, ChoiceSlot[]> = {
@@ -68,7 +72,7 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
   "u.s. bank|cash+ visa signature": [
     {
       key: "choose_5", label: "Your two 5% categories", picks: 2,
-      help: "Choose and activate two 5% categories each quarter in the U.S. Bank app. Options can change quarterly.",
+      help: "In the U.S. Bank app (Rewards > Choose Your Categories) pick AND activate two 5% categories every quarter. Selecting opens about 45 days before the quarter; if you do not choose, the quarter earns 1% everywhere.",
       rate: 5, reward_type: "cashback", period: "quarterly", cap: "first $2,000 combined per quarter, then 1%", activation: true,
       options: [
         { id: "fastfood", label: "Fast food", category: "dining", place: "fastfood" },
@@ -87,7 +91,7 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
     },
     {
       key: "choose_2", label: "Your 2% everyday category", picks: 1,
-      help: "Choose one 2% category (no cap). Everything else earns 1%.",
+      help: "Choose one 2% category (no cap). Grocery and gas exclude superstores and wholesale clubs. Everything else earns 1%.",
       rate: 2, reward_type: "cashback", period: "ongoing", cap: "no limit", activation: false,
       options: [
         { id: "grocery", label: "Grocery stores & delivery", category: "grocery", place: "grocery" },
@@ -100,8 +104,8 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
   "bank of america|customized cash rewards": [
     {
       key: "choice_3", label: "Your 3% choice category", picks: 1,
-      help: "Change it once per calendar month in Online Banking or the app. Defaults to gas & EV charging if never set. First-year bonus raises it to 6%.",
-      rate: 3, reward_type: "cashback", period: "monthly", cap: "$2,500 per quarter combined with grocery/wholesale, then 1%", activation: false,
+      help: "Change it once per calendar month in Online Banking or the app. Defaults to gas & EV charging if never set. The first year after opening earns 6% in this category; grocery and wholesale clubs earn 2% automatically.",
+      rate: 3, reward_type: "cashback", period: "monthly", cap: "$2,500 per quarter combined with grocery/wholesale, then 1%", activation: false, remind: false,
       options: [
         { id: "fuel", label: "Gas & EV charging", category: "fuel", place: "any" },
         { id: "online", label: "Online shopping", category: "online", place: "online" },
@@ -112,19 +116,19 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
       ],
     },
   ],
-  // Source: PayPal rewards page (researched 2026-12-15): the monthly category is a PayPal DEBIT card feature.
+  // Source: PayPal rewards-categories + debit card pages (verified 2026-12-27). A PayPal DEBIT card feature:
+  // the category must be chosen AND confirmed again every month (the choice ends with the month).
   "paypal|paypal debit mastercard": [
     {
       key: "monthly_5", label: "Your 5% category this month", picks: 1,
-      help: "Choose the category in the PayPal app each month. 5% back is earned as points on up to $1,000 of spend in it.",
-      rate: 5, reward_type: "points", period: "monthly", cap: "up to $1,000 per month in the chosen category", activation: false,
+      help: "In the PayPal app: Me > Rewards > Choose your category > Confirm. You must confirm every month, even the same category. 5% back is paid as PayPal points (100 points = $1) on up to $1,000 of spend in it per month.",
+      rate: 5, reward_type: "points", period: "monthly", cap: "up to $1,000/mo in the chosen category", activation: true,
       options: [
-        { id: "grocery", label: "Groceries", category: "grocery", place: "grocery" },
-        { id: "fuel", label: "Fuel", category: "fuel", place: "any" },
-        { id: "dining", label: "Dining", category: "dining", place: "any" },
-        { id: "online", label: "Online shopping", category: "online", place: "online" },
-        { id: "pharmacy", label: "Drugstores", category: "pharmacy", place: "any" },
-        { id: "transit", label: "Transit & rideshare", category: "transit", place: "any" },
+        { id: "dining", label: "Restaurants", category: "dining", place: "any", note: "Dine-in, fast food, bars; food inside theme parks, stadiums or hotels may not count" },
+        { id: "apparel", label: "Apparel", category: "shopping", place: "clothing", note: "Stores that mainly sell clothing; a warehouse club may count it as groceries instead" },
+        { id: "grocery", label: "Groceries", category: "grocery", place: "grocery", note: "Grocery stores, supermarkets and wholesale clubs" },
+        { id: "fuel", label: "Fuel", category: "fuel", place: "any", note: "Gas stations and EV charging" },
+        { id: "transit", label: "Rideshare & public transit", category: "transit", place: "any", note: "Rideshare apps, transit, trains, taxis, buses" },
       ],
     },
   ],
@@ -133,19 +137,34 @@ const SLOTS: Record<string, ChoiceSlot[]> = {
     {
       key: "choice_3x", label: "Your 3x category", picks: 1,
       help: "Dining by default. Changeable once within 30 days of opening, then locked for the calendar year. Grocery is capped at $25,000 per year.",
-      rate: 3, reward_type: "points", period: "annual", cap: "grocery up to $25,000 per calendar year, then 1x", activation: false,
+      rate: 3, reward_type: "points", period: "annual", cap: "grocery up to $25,000 per calendar year, then 1x", activation: false, remind: false,
       options: [
         { id: "dining", label: "Dining", category: "dining", place: "any" },
         { id: "grocery", label: "Grocery", category: "grocery", place: "supermarkets" },
       ],
     },
   ],
+  // Source: Citi Strata Card page (researched 2026-12-27 by an agent; official). Change it once per calendar quarter.
+  "citi|strata": [
+    {
+      key: "choose_3x", label: "Your 3X category", picks: 1,
+      help: "Pick one category each quarter in the Citi app (you can change it once per calendar quarter). Supermarkets, gas, EV charging and select transit earn 3X automatically.",
+      rate: 3, reward_type: "points", period: "quarterly", cap: "no cap stated", activation: false,
+      options: [
+        { id: "fitness", label: "Fitness clubs & gyms", category: "entertainment", place: "fitness" },
+        { id: "streaming", label: "Select streaming services", category: "online", place: "streaming" },
+        { id: "live", label: "Live entertainment", category: "entertainment", place: "any" },
+        { id: "salon", label: "Cosmetic stores, barber shops & salons", category: "shopping", place: "spa" },
+        { id: "pets", label: "Pet supply stores", category: "shopping", place: "pets" },
+      ],
+    },
+  ],
   "citi|custom cash": [
     {
       key: "top_category", label: "Your top spending category", picks: 1,
-      help: "Citi automatically pays 5% on your highest-spend eligible category each billing cycle. Pick the one you expect.",
-      rate: 5, reward_type: "cashback", period: "billing_cycle", cap: "up to $500 per billing cycle, then 1%", activation: false,
-      options: ROTATING_OPTIONS.filter((o) => ["grocery", "dining", "fuel", "streaming", "pharmacy", "transit", "home", "travel"].includes(o.id)),
+      help: "Citi automatically pays 5% on your highest-spend eligible category each billing cycle (you cannot choose it). Tick the one you expect so the finder can count on it. Closed to new applicants since 2026-05-28; existing cardholders keep it.",
+      rate: 5, reward_type: "cashback", period: "billing_cycle", cap: "up to $500 per billing cycle, then 1%", activation: false, remind: false,
+      options: ROTATING_OPTIONS.filter((o) => ["grocery", "dining", "fuel", "streaming", "pharmacy", "transit", "home", "travel", "fitness", "live"].includes(o.id)),
     },
   ],
 };

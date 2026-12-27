@@ -110,7 +110,7 @@ export default function BonusSection({ card, reload, notify }: { card: WalletCar
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)} disabled={busy}>
               <Pencil size={14} aria-hidden /> Edit
             </button>
-            {b.status === "done" ? (
+            {b.received ? (
               <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void patch({ bonus_done: 0 }, "Marked as not received.")}>Mark as not received</button>
             ) : (
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void patch({ bonus_done: 1 }, "Bonus marked as received.")}>Mark as received</button>
@@ -209,7 +209,7 @@ function BonusEditSheet({ card, onClose, reload, notify }: { card: WalletCard; o
   const [target, setTarget] = useState(b && b.target > 0 ? String(b.target) : "");
   const dl = useBonusDeadline(b?.deadline ?? "", b?.deadlineAssumed ?? false, assumedBonusDeadline(card.opened_on, Number(card.card?.signup_days ?? 0)));
   const [spent, setSpent] = useState(b && !b.spentAuto ? String(b.spent) : "");
-  const [done, setDone] = useState(b?.status === "done");
+  const [done, setDone] = useState(!!b?.received);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

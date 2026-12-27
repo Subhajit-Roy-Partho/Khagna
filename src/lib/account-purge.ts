@@ -18,6 +18,8 @@ export function purgeStatements(email: string, userId: number | null): InStateme
     { sql: `DELETE FROM txn_label_links WHERE txn_id IN (SELECT id FROM card_transactions WHERE user_email=?) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM txn_label_links WHERE label_id IN (SELECT id FROM txn_labels WHERE user_email=?) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM card_transactions WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM user_choice_history WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM user_cycle_activations WHERE user_email=? AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${own}) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${own}) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM user_cards WHERE user_email=? AND ${gone}`, args: [e, e] },
@@ -36,6 +38,6 @@ export function purgeStatements(email: string, userId: number | null): InStateme
     // the audit trail keeps its rows (admin accountability) but loses the identity
     { sql: `UPDATE audit_log SET actor_email='deleted-user' WHERE lower(actor_email)=? AND ${gone}`, args: [e, e] },
   ];
-  if (userId !== null) s.splice(8, 0, { sql: `DELETE FROM user_extra_state WHERE user_id=? AND ${gone}`, args: [userId, e] });
+  if (userId !== null) s.splice(10, 0, { sql: `DELETE FROM user_extra_state WHERE user_id=? AND ${gone}`, args: [userId, e] });
   return s;
 }

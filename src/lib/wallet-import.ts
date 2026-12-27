@@ -930,7 +930,7 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
     const keptOffer = new Set<number>();
     let newOffers = 0;
     rawOffers.forEach((ro, oi) => {
-      const op: OfferPlan = { action: "create", messages: [], index: oi, title: "", merchant: "", expires_on: "", amount: 0, kind: "credit", share: 1, existing_id: null, changed: [], fields: {} };
+      const op: OfferPlan = { action: "create", messages: [], index: oi, title: "", merchant: "", expires_on: "", amount: 0, kind: "credit", share: 0, existing_id: null, changed: [], fields: {} };
       plan.offers.push(op);
       const opath = `${path}.offers[${oi}]`;
       try {
@@ -1037,7 +1037,7 @@ export type ApplyResult = {
 const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed"];
 const OFFER_COLS = ["title", "kind", "amount", "cadence", "expires_on", "used", "used_on", "notes", "merchant", "activation_required", "activated", "activated_on", "share"];
 const OFFER_INSERT_COLS = [...OFFER_COLS, "source"];
-const OFFER_DEFAULTS: Record<string, string | number> = { source: "import", kind: "credit", amount: 0, cadence: "once", expires_on: "", used: 0, used_on: "", notes: "", merchant: "", activation_required: 0, activated: 0, activated_on: "", share: 1 };
+const OFFER_DEFAULTS: Record<string, string | number> = { source: "import", kind: "credit", amount: 0, cadence: "once", expires_on: "", used: 0, used_on: "", notes: "", merchant: "", activation_required: 0, activated: 0, activated_on: "", share: 0 };
 
 /**
  * Write the plan in ONE db.batch (a single transaction: any failure rolls everything back).

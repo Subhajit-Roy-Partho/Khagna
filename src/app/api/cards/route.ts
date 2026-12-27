@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import { audit, requireAdmin } from "@/lib/require-user";
 import { isRealDate } from "@/lib/reporter";
+import { cycleAfter, cycleAt, withCycleBenefits } from "@/lib/cycles";
+import type { BenefitRow } from "@/lib/card-match";
+import { groupByCard, listCycles } from "@/lib/cycles-server";
 
 // GET /api/cards?category=&place=&q=
 export async function GET(req: NextRequest) {
@@ -18,7 +21,16 @@ export async function GET(req: NextRequest) {
       const benefits = (
         await db.execute({ sql: "SELECT * FROM card_benefits WHERE card_id=? ORDER BY reward_rate DESC", args: [Number(id)] })
       ).rows;
-      return NextResponse.json({ ok: true, card, benefits });
+      const cycles = await listCycles([Number(id)]);
+      const today = new Date().toISOString().slice(0, 10);
+      return NextResponse.json({
+        ok: true,
+        card,
+        benefits: withCycleBenefits(Number(id), benefits as unknown as BenefitRow[], cycles, today),
+        cycles,
+        current_cycle: cycleAt(cycles, today),
+        next_cycle: cycleAfter(cycles, today),
+      });
     }
     const category = (sp.get("category") || "").toLowerCase();
     const place = (sp.get("place") || "").toLowerCase();
@@ -29,9 +41,14 @@ export async function GET(req: NextRequest) {
       "SELECT b.*, c.name as card_name, c.bank FROM card_benefits b JOIN cards c ON c.id=b.card_id"
     )).rows as unknown as Record<string, unknown>[];
 
+    // live bonus-category cycle (rotating 5% cards) replaces the vague "rotating categories" row (docs/24)
+    const cyclesByCard = groupByCard(await listCycles());
+    const today = new Date().toISOString().slice(0, 10);
     const scored = cards.map((c) => {
       const cid = Number(c.id);
       let rel = benefits.filter((b) => Number(b.card_id) === cid);
+      const cyc = cyclesByCard.get(cid);
+      if (cyc) rel = withCycleBenefits(cid, rel as unknown as BenefitRow[], cyc, today) as unknown as typeof rel;
       if (q) {
         rel = rel.filter((b) =>
           `${b.category} ${b.merchant_place} ${b.description} ${b.card_name} ${b.bank}`.toLowerCase().includes(q)

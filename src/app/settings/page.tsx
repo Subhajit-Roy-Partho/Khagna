@@ -6,7 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { clearPrivateLocalData } from "@/lib/local-private";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Bot, CreditCard, LogIn, LogOut, MapPin, RotateCcw, Trash2, User } from "lucide-react";
+import { ArrowRight, Bot, CreditCard, LogIn, LogOut, MapPin, RotateCcw, ScanText, Trash2, User } from "lucide-react";
 import { CITIES, CITY_COORDS } from "@/lib/units";
 import { loadLoc, saveLoc, clearLoc } from "@/lib/location-pref";
 import { getOwned, getOwnedOnly, setOwnedOnly } from "@/lib/owned-cards";
@@ -235,6 +235,23 @@ export default function SettingsPage() {
               <Link href="/settings/agents" className="btn btn-secondary btn-sm">
                 Manage <ArrowRight size={14} aria-hidden />
               </Link>
+            </div>
+          </section>
+        )}
+        {session?.user && (
+          <section className="surface surface-pad" aria-label="AI reader and backup">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="icon-tile shrink-0"><ScanText size={16} aria-hidden /></span>
+                <div className="min-w-0">
+                  <h2 className="section-title">Statement reader &amp; backup</h2>
+                  <p className="mt-0.5 text-sm text-ink-mute">Read statements and screenshots with your own AI key, and back up your data to a file or your Google Drive.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/wallet/ai-import" className="btn btn-secondary btn-sm">AI reader <ArrowRight size={14} aria-hidden /></Link>
+                <Link href="/settings/backup" className="btn btn-secondary btn-sm">Backup <ArrowRight size={14} aria-hidden /></Link>
+              </div>
             </div>
           </section>
         )}

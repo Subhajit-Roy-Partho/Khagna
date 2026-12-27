@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   AlertTriangle, BarChart3, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
+  ScanText,
 } from "lucide-react";
 import type { Deadline } from "@/lib/deadlines";
 import { rule524 } from "@/lib/issuer-rules";
@@ -21,7 +22,7 @@ import SignInPrompt from "@/components/wallet/SignInPrompt";
 import { UpcomingPanel } from "@/components/wallet/Upcoming";
 import { fetchDeadlines, publishCounts } from "@/components/wallet/deadlines-client";
 import WalletExtras, { useMyExtras } from "@/components/extras/WalletExtras";
-import { api, currentPicks, daysToNextDay, feeText, ordinal, rewardLines, slotsFor, todayISO, usd } from "@/components/wallet/wallet-utils";
+import { api, daysToNextDay, feeText, ordinal, pendingPickSlots, rewardLines, todayISO, usd } from "@/components/wallet/wallet-utils";
 
 const IMPORT_DISMISS_KEY = "khagna:importDismissed";
 const fetchWallet = () => api<{ cards: WalletCard[]; summary: WalletSummary }>("/api/wallet");
@@ -296,6 +297,14 @@ function WalletView() {
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
           </Link>
+          <Link href="/wallet/ai-import" data-testid="ai-import-link" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
+            <span className="icon-tile shrink-0" aria-hidden><ScanText size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Read a statement or screenshot</span>
+              <span className="block text-[13px] text-ink-mute">An AI model of your choice turns a photo or PDF into transactions you review.</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+          </Link>
           <Link href="/wallet/analysis" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
             <span className="icon-tile shrink-0" aria-hidden><BarChart3 size={17} /></span>
             <span className="min-w-0 flex-1">
@@ -414,8 +423,9 @@ function SummaryStrip({ loading, summary, cards }: { loading: boolean; summary: 
 }
 
 function CardTile({ c, today }: { c: WalletCard; today: string }) {
-  const slots = slotsFor(c);
-  const needsPick = c.status === "active" && slots.some((s) => currentPicks(c.user_benefits, s.key, today).length === 0);
+  const pending = pendingPickSlots(c, today);
+  const needsPick = pending.length > 0;
+  const pickWhen = pending[0]?.period === "monthly" ? "month" : pending[0]?.period === "quarterly" ? "quarter" : "";
   const rewards = rewardLines(c, today).slice(0, 2);
   const dueIn = c.due_day ? daysToNextDay(c.due_day) : null;
   const dueSoon = dueIn !== null && dueIn <= 5 && c.status === "active";
@@ -448,7 +458,7 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
         {c.holder_type !== "primary" && holder && <span className="badge badge-blue">{holder.id === "authorized_user" ? "AU" : holder.id === "joint_holder" ? "Joint" : holder.id === "additional_card" ? "Additional" : "Employee"}</span>}
         {c.status !== "active" && <span className="badge badge-red capitalize">{c.status}</span>}
         {needsPick && (
-          <span className="badge badge-amber"><AlertTriangle size={11} aria-hidden /> Pick this quarter&apos;s categories</span>
+          <span className="badge badge-amber"><AlertTriangle size={11} aria-hidden /> {pickWhen ? `Pick this ${pickWhen}'s category` : "Choose your categories"}</span>
         )}
         {dueSoon && <span className="badge badge-amber">Due {dueIn === 0 ? "today" : `in ${dueIn} day${dueIn === 1 ? "" : "s"}`}</span>}
       </div>

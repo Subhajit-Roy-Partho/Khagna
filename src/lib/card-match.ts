@@ -187,7 +187,7 @@ const ANY_PLACES = new Set(["", "any", "anywhere", "everywhere"]);
 
 const RE = {
   everyPurchase: /\bevery purchase\b|\ball (other )?purchases\b|\beverything\b/i,
-  conditional: /rotating|top (eligible |spend |spending )?category|your choice category|choice category|top category/i,
+  conditional: /rotating|top (eligible |spend |spending )?category|your choice category|choice category|top category|activation pending/i,
   delta: /\bdelta\b/i,
   united: /\bunited\b/i,
   hilton: /hilton/i,
@@ -196,7 +196,11 @@ const RE = {
   flight: /flight|airline/i,
   hotel: /hotel|resort|vacation rental/i,
   rentalCar: /rental car/i,
-  portal: /chase travel|capital one travel|amex travel|travel portal|\bportal\b/i,
+  portal: /chase travel|capital one travel|amex travel|travel portal|travel center|\bportal\b/i,
+  // offers for a named merchant list or partner programme: not a rate for the generic category
+  // the rate needs a paid membership on top of the card
+  membership: /requires [\w ]*membership/i,
+  restricted: /select merchants|partner (restaurants|merchants|retailers)/i,
   direct: /direct/i,
   streaming: /streaming|phone plan/i,
   drugstore: /drugstore|pharmac/i,
@@ -211,6 +215,9 @@ const RETAIL_BRANDS: [RegExp, string[]][] = [
   [/whole foods|amazon/i, ["wholefoods", "amazon"]],
   [/kroger/i, ["kroger"]],
   [/paypal/i, ["paypal"]],
+  [/walmart/i, ["walmart"]],
+  [/\blyft\b/i, ["lyft"]],
+  [/frontier/i, ["frontier"]],
 ];
 
 export type BenefitMatch = {
@@ -243,12 +250,18 @@ export function matchBenefit(b: BenefitRow, m: Merchant): BenefitMatch | null {
   const notes: string[] = [];
 
   if (RE.housing.test(desc)) return null;
+  // "3% at select merchants" / "up to 6x at partner restaurants" is not a generic rate (even on a category: other row)
+  if (RE.restricted.test(text)) return null;
 
   const baseline = cat === "other" || RE.everyPurchase.test(desc);
   // a "category: other" row that is really a choice / rotating bonus is conditional, not a flat rate
-  if (baseline) return { benefit: b, baseline: true, conditional: RE.conditional.test(desc), notes };
+  if (baseline) {
+    const cond = RE.conditional.test(desc) || RE.membership.test(text);
+    if (RE.membership.test(text)) notes.push("Needs a paid membership");
+    return { benefit: b, baseline: true, conditional: cond, notes };
+  }
 
-  const conditional = RE.conditional.test(desc);
+  const conditional = RE.conditional.test(desc) || RE.membership.test(text);
 
   const cats = extraCategories(desc, cat);
   const merchantCats = new Set<string>([m.category, ...(m.alsoCategories ?? [])]);
@@ -296,7 +309,7 @@ export function matchBenefit(b: BenefitRow, m: Merchant): BenefitMatch | null {
     }
   }
 
-  if (conditional) notes.push("Only if this is your top or rotating category");
+  if (conditional) notes.push(RE.membership.test(text) ? "Needs a paid membership" : /activation pending/i.test(desc) ? "Activate this quarter's categories first" : "Only if this is your top or rotating category");
   return { benefit: b, baseline: false, conditional, notes };
 }
 
@@ -306,9 +319,13 @@ export function matchBenefit(b: BenefitRow, m: Merchant): BenefitMatch | null {
 
 const CAP_RE = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:\/|per\s+|each\s+|a\s+)\s*(yr|year|qtr|quarter|mo|month|billing cycle|cycle)/i;
 
+const CAP_IN_RE = /\$\s?([\d,]+(?:\.\d+)?)\s+(?:in|on)\s+[a-z ]{0,40}?\b(?:each|per|every)\s+(year|quarter|month|billing cycle)/i;
+
 /** Annual spend limit parsed from a cap string like "up to $1,500/qtr". null = none stated. */
-export function annualCap(cap: string): number | null {
-  const m = CAP_RE.exec(cap || "");
+export function annualCap(capText: string): number | null {
+  // a membership price like "requires Gold membership ($50/yr)" is a cost, not a spend limit
+  const cap = (capText || "").replace(/membership\s*\(\s*\$[\d,.]+\s*(?:\/|per\s+)\s*\w+\s*\)/gi, "");
+  const m = CAP_RE.exec(cap) ?? CAP_IN_RE.exec(cap);
   if (!m) return null;
   const amount = Number(m[1].replace(/,/g, ""));
   if (!isFinite(amount)) return null;
@@ -352,7 +369,7 @@ export type SortMode = "rate" | "value";
 function baseEffRateOf(card: CardRow, benefits: BenefitRow[]): number {
   let r = 0;
   for (const b of benefits) {
-    if (RE.housing.test(String(b.description || "")) || RE.conditional.test(String(b.description || ""))) continue;
+    if (RE.housing.test(String(b.description || "")) || isConditionalBenefit(b)) continue;
     if (String(b.category).toLowerCase() === "other" || RE.everyPurchase.test(String(b.description || ""))) {
       r = Math.max(r, (Number(b.reward_rate) || 0) * pointValueCents(card, String(b.reward_type)));
     }
@@ -385,8 +402,11 @@ export function rankCards(
     const cap = annualCap(best.benefit.cap);
     // after a cap is used up the card falls back to its flat rate (or 1%)
     const baseEff = Math.min(baseEffRateOf(card, benefits) || 1, effRate);
-    const capped = cap == null ? annual : Math.min(annual, cap);
-    const yearlyReward = (capped * effRate) / 100 + (cap == null ? 0 : ((annual - capped) * baseEff) / 100);
+    // a dated bonus cycle (synthetic row, id <= -1_000_000) lasts one quarter: about a quarter of the year's spend
+    const isCycle = Number(best.benefit.id) <= -1_000_000;
+    const eligible = isCycle ? annual / 4 : annual;
+    const capped = cap == null ? eligible : Math.min(eligible, isCycle ? cap / 4 : cap);
+    const yearlyReward = (capped * effRate) / 100 + ((annual - capped) * baseEff) / 100;
     const fee = Number(card.annual_fee) || 0;
     const hidden = hiddenCond.sort(byRate)[0];
     out.push({
@@ -427,7 +447,7 @@ export function money(n: number): string {
 // ---------------------------------------------------------------------------
 
 export function isConditionalBenefit(b: BenefitRow): boolean {
-  return RE.conditional.test(String(b.description || ""));
+  return RE.conditional.test(String(b.description || "")) || RE.membership.test(`${b.description || ""} ${b.cap || ""}`);
 }
 
 export type PurchaseReward = {

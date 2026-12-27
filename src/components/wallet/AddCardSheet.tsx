@@ -8,6 +8,7 @@ import { addDays, hasActiveSignup } from "@/lib/signup-bonus";
 import Sheet from "./Sheet";
 import BonusEndsField, { assumedBonusDeadline, useBonusDeadline } from "./BonusEndsField";
 import ChoiceEditor from "./ChoiceEditor";
+import { cycleLabel, type CardCycle } from "@/lib/cycles";
 import BenefitForm, { benefitPayload, emptyBenefit, validateBenefit, type BenefitDraft } from "./BenefitForm";
 import CardDetailsForm, { EMPTY_CARD_FORM, Field, formToPayload, numOrNull, validateCardForm, type CardForm } from "./CardDetailsForm";
 import { api, usd } from "./wallet-utils";
@@ -44,7 +45,9 @@ export default function AddCardSheet({
   const [bonus, setBonus] = useState({ text: "", reward: "", target: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [created, setCreated] = useState<{ id: number; bank: string; name: string; url: string } | null>(null);
+  const [created, setCreated] = useState<{ id: number; bank: string; name: string; url: string; catalogId?: number } | null>(null);
+  // official categories on file for the live quarter (rotating cards): shown instead of the manual tick list
+  const [liveCycle, setLiveCycle] = useState<CardCycle | null>(null);
   const [savedPicks, setSavedPicks] = useState(false);
   const catalogDays = picked?.kind === "catalog" ? Number(picked.card.signup_days ?? 0) : 0;
   // never blank: assumed from the opening date + offer window, else today + 90 days, until the user picks one
@@ -134,7 +137,10 @@ export default function AddCardSheet({
     const bank = picked.kind === "catalog" ? picked.card.bank : custom.bank.trim();
     const name = picked.kind === "catalog" ? picked.card.name : custom.name.trim();
     if (picked.kind === "catalog" && getCardOptions(bank, name).length > 0) {
-      setCreated({ id: r.data.id, bank, name, url: picked.kind === "catalog" ? picked.card.bank_website : "" });
+      const catalogId = picked.kind === "catalog" ? Number(picked.card.id) : undefined;
+      setCreated({ id: r.data.id, bank, name, url: picked.kind === "catalog" ? picked.card.bank_website : "", catalogId });
+      setLiveCycle(null);
+      if (catalogId) void api<{ current: CardCycle | null }>(`/api/cycles?card_id=${catalogId}`).then((c) => c.ok && setLiveCycle(c.data.current));
       setStep("choices");
     } else {
       onCreated?.(name);
@@ -345,7 +351,13 @@ export default function AddCardSheet({
           <p className="notice notice-info flex items-start gap-2 text-[13px]">
             <Check size={15} className="mt-0.5 shrink-0" aria-hidden /> {created.name} was added to your wallet.
           </p>
-          {getCardOptions(created.bank, created.name).map((slot) => (
+          {liveCycle && (
+            <p className="notice notice-info text-[13px]" data-testid="add-live-cycle">
+              {cycleLabel(liveCycle)} bonus categories ({liveCycle.categories.map((c) => c.label).join(", ")}) are applied automatically.
+              {liveCycle.activation_required ? " Remember to activate them with the issuer." : ""}
+            </p>
+          )}
+          {getCardOptions(created.bank, created.name).filter((slot) => !(slot.key === "rotating" && liveCycle)).map((slot) => (
             <ChoiceEditor
               key={slot.key}
               cardId={created.id}

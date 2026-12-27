@@ -81,6 +81,8 @@ export const REPLAY_TABLE: ReplayEntry[] = [
     async ({ email, params, query }) => `DELETE custom benefit #${clip(query.get("benefit_id"), 12)} from ${await cardName(email, params.id)}`),
   r("PUT", "/api/wallet/[id]/choices", "wallet:write", () => import("@/app/api/wallet/[id]/choices/route"),
     async ({ email, params, body }) => `Set option group '${clip(body.slot_key, 40)}' on ${await cardName(email, params.id)} to: ${Array.isArray(body.picks) ? body.picks.slice(0, 6).map((p) => clip(p, 30)).join(", ") : "(none)"}`),
+  r("PUT", "/api/wallet/[id]/activation", "wallet:write", () => import("@/app/api/wallet/[id]/activation/route"),
+    async ({ email, params, body }) => `${body.activated === false ? "Clear the activation mark of" : "Mark as activated"} bonus-category cycle #${clip(body.cycle_id, 12)} on ${await cardName(email, params.id)}`),
   r("POST", "/api/wallet/[id]/offers", "wallet:write", () => import("@/app/api/wallet/[id]/offers/route"),
     async ({ email, params, body }) => `Add offer '${clip(body.title, 60)}' to ${await cardName(email, params.id)}${body.expires_on ? `, expires ${clip(body.expires_on, 10)}` : ""}`),
   r("PATCH", "/api/wallet/[id]/offers", "wallet:write", () => import("@/app/api/wallet/[id]/offers/route"),

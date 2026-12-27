@@ -14,6 +14,16 @@ const AUTH_ERROR_HELP: Record<string, string> = {
   Verification: "Verification failed. Try again.",
 };
 
+/** Where to go after signing in: a same-site path from ?callbackUrl=, else the wallet. */
+function landingPath(): string {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
+    // same-site relative paths only ("//evil.com" and "/\\evil.com" are not)
+    if (/^\/(?![/\\])/.test(raw) && !raw.startsWith("/signin")) return raw;
+  } catch {}
+  return "/wallet";
+}
+
 export default function SignInPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -68,9 +78,9 @@ export default function SignInPage() {
           return;
         }
       }
-      const res = await signIn("credentials", { email, password, callbackUrl: "/", redirect: false });
+      const res = await signIn("credentials", { email, password, callbackUrl: landingPath(), redirect: false });
       if (res?.error) setMsg("Invalid email or password.");
-      else router.push("/");
+      else router.push(landingPath());
     } finally {
       setBusy(false);
     }
@@ -91,13 +101,13 @@ export default function SignInPage() {
       ) : oauth.github || oauth.google ? (
         <div className="mt-5 grid gap-2">
           {oauth.github && (
-            <button type="button" onClick={() => signIn("github", { callbackUrl: "/" })} className="btn btn-secondary w-full">
+            <button type="button" onClick={() => signIn("github", { callbackUrl: landingPath() })} className="btn btn-secondary w-full">
               <LogIn size={16} aria-hidden />
               Continue with GitHub
             </button>
           )}
           {oauth.google && (
-            <button type="button" onClick={() => signIn("google", { callbackUrl: "/" })} className="btn btn-secondary w-full">
+            <button type="button" onClick={() => signIn("google", { callbackUrl: landingPath() })} className="btn btn-secondary w-full">
               <Globe size={16} aria-hidden />
               Continue with Google
             </button>

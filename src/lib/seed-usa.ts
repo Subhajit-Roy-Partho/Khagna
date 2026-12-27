@@ -1,11 +1,16 @@
 import { getDb, initDb } from "./db";
 import { USA_CARDS } from "./usa-cards";
+import { CYCLE_SEEDS } from "./card-cycles-data";
+import { periodBounds } from "./cycles";
 
 export type SeedResult = {
   cardsAdded: number;
   cardsKept: number;
   bensAdded: number;
   bensKept: number;
+  cyclesAdded: number;
+  cyclesKept: number;
+  cyclesMissingCard: number;
 };
 
 // Idempotent upsert of the curated USA catalog. Matches cards by
@@ -71,5 +76,40 @@ export async function seedUsaCards(): Promise<SeedResult> {
       bensAdded++;
     }
   }
-  return { cardsAdded, cardsKept, bensAdded, bensKept };
+  const cy = await seedCycles();
+  return { cardsAdded, cardsKept, bensAdded, bensKept, cyclesAdded: cy.added, cyclesKept: cy.kept, cyclesMissingCard: cy.missing };
+}
+
+/**
+ * Bonus-category calendar (docs/24). Adds quarters that are not stored yet; an existing row (the same card, slot,
+ * year and quarter) is never touched, so edits made in the admin "Cycles" tab survive every re-seed.
+ */
+export async function seedCycles(): Promise<{ added: number; kept: number; missing: number }> {
+  await initDb();
+  const db = getDb();
+  let added = 0;
+  let kept = 0;
+  let missing = 0;
+  const ids = new Map<string, number | null>();
+  for (const c of CYCLE_SEEDS) {
+    if (!ids.has(c.card)) {
+      const [bank, ...rest] = c.card.split("|");
+      const r = (await db.execute({ sql: "SELECT id FROM cards WHERE bank=? AND name=? LIMIT 1", args: [bank, rest.join("|")] })).rows[0];
+      ids.set(c.card, r ? Number(r.id) : null);
+    }
+    const cardId = ids.get(c.card);
+    if (!cardId) {
+      missing++;
+      continue;
+    }
+    const b = periodBounds("quarter", c.year, c.period);
+    const r = await db.execute({
+      sql: `INSERT INTO card_cycles (card_id, slot_key, period_kind, year, period, starts_on, ends_on, rate, reward_type, cap, activation_required, activate_by, categories, status, confidence, source_url, source_quote, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(card_id, slot_key, year, period) DO NOTHING`,
+      args: [cardId, "rotating", "quarter", c.year, c.period, b.starts, b.ends, c.rate, "cashback", c.cap, c.activation_required ? 1 : 0, c.activate_by, JSON.stringify(c.categories), c.status, c.confidence, c.source_url, c.source_quote, "seed"],
+    });
+    if (r.rowsAffected > 0) added++;
+    else kept++;
+  }
+  return { added, kept, missing };
 }

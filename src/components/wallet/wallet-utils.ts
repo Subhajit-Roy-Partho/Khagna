@@ -46,6 +46,9 @@ export function quarterEnd(d: Date = new Date()): string {
   const qEndMonth = Math.floor(d.getMonth() / 3) * 3 + 2; // 2, 5, 8, 11
   return isoDate(new Date(d.getFullYear(), qEndMonth + 1, 0));
 }
+export function monthEnd(d: Date = new Date()): string {
+  return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+}
 function parseISO(s: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   if (!m) return null;
@@ -84,6 +87,17 @@ export function usd(n: number): string {
 /** Choice slots exist only for catalog cards (the API refuses picks on custom cards). */
 export function slotsFor(c: Pick<WalletCard, "card">) {
   return c.card ? getCardOptions(c.card.bank, c.card.name) : [];
+}
+
+/** Choice slots that still need the holder's pick this period (none when official cycle categories cover the slot). */
+export function pendingPickSlots(c: Pick<WalletCard, "card" | "cycle" | "user_benefits" | "status">, today = todayISO()) {
+  if (c.status !== "active") return [];
+  return slotsFor(c).filter(
+    (s) =>
+      s.remind !== false &&
+      !(s.key === "rotating" && c.cycle?.current) &&
+      currentPicks(c.user_benefits, s.key, today).length === 0
+  );
 }
 
 /** The user's current (not expired) picks for a slot, as option ids. */

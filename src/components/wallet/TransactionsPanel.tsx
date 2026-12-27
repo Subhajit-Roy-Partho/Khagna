@@ -52,8 +52,6 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
   const [moreBusy, setMoreBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [panel, setPanel] = useState<"" | "add" | "import">("");
-  const [confirmAll, setConfirmAll] = useState(false);
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { from, to } = useMemo(() => monthRange(month), [month]);
   const key = `${cardId}|${from}|${to}|${dq}|${reload}`;
@@ -105,14 +103,12 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
   }
 
   async function deleteAll() {
-    if (!confirmAll) {
-      setConfirmAll(true);
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
-      confirmTimer.current = setTimeout(() => setConfirmAll(false), 4000);
+    const n = current?.total ?? 0;
+    const typed = window.prompt(`This permanently deletes all ${n} transactions of this card. Type DELETE to confirm.`);
+    if (typed === null || typed.trim().toUpperCase() !== "DELETE") {
+      if (typed !== null) setStatus({ kind: "error", text: "Nothing deleted: you did not type DELETE." });
       return;
     }
-    if (confirmTimer.current) clearTimeout(confirmTimer.current);
-    setConfirmAll(false);
     const r = await api<{ deleted: number }>(`/api/wallet/${cardId}/transactions?all=1`, { method: "DELETE" });
     if (!r.ok) { setStatus({ kind: "error", text: r.error }); return; }
     setStatus({ kind: "ok", text: `Deleted ${r.data.deleted} transactions.` });
@@ -144,8 +140,8 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
             <FileUp size={16} aria-hidden /> Import CSV
           </button>
           <Link href={`/wallet/transactions?card=${cardId}&range=all`} className="btn btn-secondary btn-sm"><ExternalLink size={16} aria-hidden /> Open in all transactions</Link>
-          <button type="button" className={`btn btn-sm ${confirmAll ? "btn-danger" : "btn-ghost"}`} onClick={deleteAll} disabled={!current?.total && !confirmAll}>
-            <Trash2 size={16} aria-hidden /> {confirmAll ? "Confirm delete all" : "Delete all"}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={deleteAll} disabled={!current?.total}>
+            <Trash2 size={16} aria-hidden /> Delete all
           </button>
         </div>
       </div>

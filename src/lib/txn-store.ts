@@ -3,6 +3,7 @@
 import { categorizeMerchant } from "./txn-categorize";
 import { CATEGORY_IDS } from "./wallet-types";
 import { isValidDate } from "./txn-types";
+import { redactCardNumbers } from "./wallet-validate";
 
 export const MAX_ROWS = 1000;
 export const MAX_TXNS_PER_USER = 50_000;
@@ -27,7 +28,7 @@ export function parseRowRaw(raw: unknown, i: number): ParsedRaw {
   const r = raw as Record<string, unknown>;
   if (!validDate(r.posted_on)) throw new TxnBadRequest(`Row ${i + 1}: posted_on must be a real date (YYYY-MM-DD).`);
   if (typeof r.merchant !== "string" || !r.merchant.trim()) throw new TxnBadRequest(`Row ${i + 1}: merchant is required.`);
-  const merchant = r.merchant.replace(/\s+/g, " ").trim();
+  const merchant = redactCardNumbers(r.merchant.replace(/\s+/g, " ").trim());
   if (merchant.length > 200) throw new TxnBadRequest(`Row ${i + 1}: merchant is longer than 200 characters.`);
   const amt = typeof r.amount === "number" ? r.amount : NaN;
   if (!Number.isFinite(amt) || Math.abs(amt) >= 10_000_000 || amt === 0) throw new TxnBadRequest(`Row ${i + 1}: amount must be a non-zero number below 10,000,000.`);
@@ -36,7 +37,7 @@ export function parseRowRaw(raw: unknown, i: number): ParsedRaw {
   let note = "";
   if (r.note !== undefined && r.note !== null) {
     if (typeof r.note !== "string" || r.note.length > 200) throw new TxnBadRequest(`Row ${i + 1}: note must be a string of at most 200 characters.`);
-    note = r.note.trim();
+    note = redactCardNumbers(r.note.trim());
   }
   let external_id = "";
   if (r.external_id !== undefined && r.external_id !== null && r.external_id !== "") {

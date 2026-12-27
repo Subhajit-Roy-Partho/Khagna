@@ -152,6 +152,62 @@ export const TXN_SCHEMA: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_txn_rules_user ON txn_rules(user_email)",
 ];
 
+// ---------- Bonus-category cycles + the holder's pick history (docs/24) ----------
+export const CYCLES_SCHEMA: string[] = [
+  // shared calendar: the rotating / announced categories of one period, same for every holder
+  `CREATE TABLE IF NOT EXISTS card_cycles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id INTEGER NOT NULL,
+    slot_key TEXT NOT NULL DEFAULT 'rotating',
+    period_kind TEXT NOT NULL DEFAULT 'quarter',
+    year INTEGER NOT NULL,
+    period INTEGER NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    rate REAL DEFAULT 5,
+    reward_type TEXT DEFAULT 'cashback',
+    cap TEXT DEFAULT '',
+    activation_required INTEGER DEFAULT 0,
+    activate_by TEXT DEFAULT '',
+    categories TEXT NOT NULL DEFAULT '[]',
+    status TEXT DEFAULT 'confirmed',
+    confidence TEXT DEFAULT '',
+    source_url TEXT DEFAULT '',
+    source_quote TEXT DEFAULT '',
+    created_by TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(card_id, slot_key, year, period)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_card_cycles_card ON card_cycles(card_id, starts_on)",
+  // what ONE holder picked in a period (kept after the pick expires, so years can be compared)
+  `CREATE TABLE IF NOT EXISTS user_choice_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    user_card_id INTEGER NOT NULL,
+    card_id INTEGER,
+    slot_key TEXT NOT NULL,
+    period_kind TEXT NOT NULL,
+    year INTEGER NOT NULL,
+    period INTEGER NOT NULL,
+    picks TEXT NOT NULL DEFAULT '[]',
+    labels TEXT NOT NULL DEFAULT '[]',
+    rate REAL DEFAULT 0,
+    saved_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_card_id, slot_key, year, period)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_uch_user ON user_choice_history(user_email)",
+  // "I activated this quarter's categories" (so the reminder stops)
+  `CREATE TABLE IF NOT EXISTS user_cycle_activations (
+    user_card_id INTEGER NOT NULL,
+    cycle_id INTEGER NOT NULL,
+    user_email TEXT NOT NULL,
+    activated_on TEXT NOT NULL,
+    PRIMARY KEY (user_card_id, cycle_id)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_uca_user ON user_cycle_activations(user_email)",
+];
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS stores (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -313,7 +369,7 @@ CREATE TABLE IF NOT EXISTS user_card_offers (
   activated INTEGER DEFAULT 0,
   activated_on TEXT DEFAULT '',
   source TEXT DEFAULT 'manual',
-  share INTEGER DEFAULT 1,
+  share INTEGER DEFAULT 0,
   community_id INTEGER,
   created_at TEXT DEFAULT (datetime('now'))
 );
@@ -383,6 +439,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 ${EXTRAS_SCHEMA.join(";\n")};
 ${AGENT_SCHEMA.join(";\n")};
 ${TXN_SCHEMA.join(";\n")};
+${CYCLES_SCHEMA.join(";\n")};
 `;
 
 // Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
@@ -496,6 +553,7 @@ export async function migrate() {
     if (!tcols2.has(col)) await db.execute(`ALTER TABLE card_transactions ADD COLUMN ${col} INTEGER DEFAULT 0`);
   }
   await db.batch([...TXN_SCHEMA, "CREATE INDEX IF NOT EXISTS idx_txn_user_review ON card_transactions(user_email, reviewed, category)"], "write");
+  await db.batch(CYCLES_SCHEMA, "write");
   return true;
 }
 

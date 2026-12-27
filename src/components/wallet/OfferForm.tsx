@@ -47,7 +47,7 @@ export default function OfferForm({
   const [merchant, setMerchant] = useState(initial?.merchant ?? pre?.merchant ?? "");
   const [needsAct, setNeedsAct] = useState(!!(initial?.activation_required ?? pre?.activation_required));
   const [activated, setActivated] = useState(!!initial?.activated);
-  const [share, setShare] = useState(initial ? !!initial.share : true);
+  const [share, setShare] = useState(initial ? !!initial.share : false);
 
   const amt = numOrNull(amount);
   const amountErr = amount !== "" && (amt === null || Number.isNaN(amt) || amt < 0) ? "Enter an amount of $0 or more." : "";

@@ -463,6 +463,12 @@ export const USA_CARDS: UsaCard[] = [
     fraud_number: "1-800-950-5114",
     benefits: [
       { category: "grocery", merchant_place: "supermarkets", reward_rate: 3, reward_type: "points", cap: "", description: "3x ThankYou points at supermarkets" },
+      // verified against the Citi Strata page on 2026-12-27
+      { category: "fuel", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "gas stations and EV charging", description: "3x ThankYou points at gas stations and EV charging" },
+      { category: "transit", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "select transit", description: "3x ThankYou points on select transit" },
+      { category: "travel", merchant_place: "portal", reward_rate: 5, reward_type: "points", cap: "hotels, car rentals and attractions booked on cititravel.com", description: "5x ThankYou points on hotels, car rentals and attractions booked through Citi Travel" },
+      { category: "dining", merchant_place: "any", reward_rate: 2, reward_type: "points", cap: "", description: "2x ThankYou points at restaurants" },
+      { category: "other", merchant_place: "any", reward_rate: 3, reward_type: "points", cap: "one category you choose each quarter", description: "3x ThankYou points in your choice category (pick one each quarter)" },
       { category: "other", merchant_place: "any", reward_rate: 1, reward_type: "points", cap: "", description: "1x points on all other purchases" },
     ],
   },

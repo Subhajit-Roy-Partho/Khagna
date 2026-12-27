@@ -35,6 +35,7 @@ async function main() {
   const s = await seedUsaCards();
   console.log(`\n---- usa-cards (${USA_CARDS_REFRESHED}) ----`);
   console.log(`cards: +${s.cardsAdded} kept ${s.cardsKept}  benefits: +${s.bensAdded} kept ${s.bensKept}`);
+  console.log(`bonus-category cycles: +${s.cyclesAdded} kept ${s.cyclesKept}${s.cyclesMissingCard ? ` (${s.cyclesMissingCard} skipped: card not in catalog)` : ""}`);
 }
 
 main().catch((e) => {

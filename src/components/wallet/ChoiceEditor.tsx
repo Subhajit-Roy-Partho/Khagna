@@ -6,7 +6,8 @@ import { AlertTriangle, Check, Info } from "lucide-react";
 import type { ChoiceSlot } from "@/lib/card-options";
 import type { UserBenefit } from "@/lib/wallet-types";
 import { formatRate } from "@/lib/card-match";
-import { api, currentPicks, fmtDate, quarterEnd, todayISO } from "./wallet-utils";
+import { api, currentPicks, fmtDate, monthEnd, quarterEnd, todayISO } from "./wallet-utils";
+import ChoiceHistory from "./ChoiceHistory";
 
 export default function ChoiceEditor({
   cardId,
@@ -31,7 +32,8 @@ export default function ChoiceEditor({
   const expiredOn = live.length === 0 ? slotBens.map((b) => b.valid_to).filter((d) => d && d < today).sort().pop() : undefined;
 
   const [picks, setPicks] = useState<string[]>(live);
-  const [validTo, setValidTo] = useState(() => slotBens.find((b) => b.valid_to && b.valid_to >= today)?.valid_to || (slot.period === "quarterly" ? quarterEnd() : ""));
+  const [validTo, setValidTo] = useState(() => slotBens.find((b) => b.valid_to && b.valid_to >= today)?.valid_to || (slot.period === "quarterly" ? quarterEnd() : slot.period === "monthly" ? monthEnd() : ""));
+  const [savedTick, setSavedTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
@@ -54,6 +56,7 @@ export default function ChoiceEditor({
     setBusy(false);
     if (r.ok) {
       setMsg({ kind: "ok", text: picks.length ? "Picks saved." : "Picks cleared." });
+      setSavedTick((n) => n + 1);
       onSaved?.();
     } else setMsg({ kind: "error", text: r.error });
   }
@@ -130,6 +133,7 @@ export default function ChoiceEditor({
           {busy ? "Saving…" : <><Check size={15} aria-hidden /> Save picks</>}
         </button>
       </div>
+      <ChoiceHistory cardId={cardId} slotKey={slot.key} refreshKey={savedTick} />
       <p className="mt-2 text-[11.5px] text-ink-mute">Lists change over time. Confirm the current categories with your issuer. Not listed? Add it as a custom benefit.</p>
       {msg && (
         <p role={msg.kind === "error" ? "alert" : "status"} className={`notice mt-3 text-[13px] ${msg.kind === "error" ? "notice-error" : "notice-info"}`}>{msg.text}</p>

@@ -125,6 +125,17 @@ export type WalletCard = UserCard & {
   open_offers: number;
   /** progress of the sign-up bonus, null when none is tracked */
   bonus: import("./signup-bonus").BonusProgress | null;
+  /** live / announced bonus-category cycle of this catalog card, null when none is on file (docs/24) */
+  cycle: WalletCycleInfo | null;
+};
+
+/** The cycle that is live today and the next one already announced, plus this holder's activation marks. */
+export type WalletCycleInfo = {
+  current: import("./cycles").CardCycle | null;
+  next: import("./cycles").CardCycle | null;
+  /** date the holder marked the current / next cycle activated, "" when not */
+  current_activated: string;
+  next_activated: string;
 };
 
 export type WalletSummary = {

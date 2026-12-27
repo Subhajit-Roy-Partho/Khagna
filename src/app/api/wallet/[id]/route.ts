@@ -58,6 +58,8 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     if (!own) return NextResponse.json({ ok: false, error: "Card not found." }, { status: 404 });
     await getDb().batch(
       [
+        { sql: "DELETE FROM user_choice_history WHERE user_card_id=? AND user_email=?", args: [id, email] },
+        { sql: "DELETE FROM user_cycle_activations WHERE user_card_id=? AND user_email=?", args: [id, email] },
         { sql: "DELETE FROM user_card_benefits WHERE user_card_id=?", args: [id] },
         { sql: "DELETE FROM user_card_offers WHERE user_card_id=?", args: [id] },
         { sql: "DELETE FROM txn_label_links WHERE txn_id IN (SELECT id FROM card_transactions WHERE user_card_id=? AND user_email=?)", args: [id, email] },

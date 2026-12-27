@@ -5,6 +5,8 @@ import { bonusProgress, withBonusDeadlineDefault } from "./signup-bonus";
 import { getDb, initDb } from "./db";
 import type { BenefitRow, CardRow } from "./card-match";
 import type { UserCard, UserBenefit, WalletCard, WalletSummary } from "./wallet-types";
+import { cycleAfter, cycleAt, withCycleBenefits } from "./cycles";
+import { activationMap, groupByCard, listCycles } from "./cycles-server";
 
 type Row = Record<string, unknown>;
 const asRows = <T,>(res: { rows: unknown[] }): T[] => res.rows as unknown as T[];
@@ -77,22 +79,39 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
     // purchases since opening, used for sign-up bonus progress when the holder gives no manual figure
     db
       .execute({
-        sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) GROUP BY t.user_card_id",
+        sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND COALESCE(t.excluded,0)=0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) AND (u.bonus_deadline='' OR u.bonus_deadline IS NULL OR t.posted_on<=u.bonus_deadline) GROUP BY t.user_card_id",
         args: [email],
       })
       .then((r) => asRows<{ user_card_id: number; s: number }>(r)),
   ]);
 
+  // bonus-category calendar (rotating 5% cards): live categories replace the vague "rotating" row
+  const [cycleList, activations] = await Promise.all([listCycles(catalogIds), activationMap(email, ucIds)]);
+  const cyclesByCard = groupByCard(cycleList);
+  const today = new Date().toISOString().slice(0, 10);
+
   return ucs.map((u) => {
     const card = cards.find((c) => Number(c.id) === u.card_id) ?? null;
     const base = card ? Number(card.annual_fee) || 0 : u.custom_fee;
+    const mine = card ? cyclesByCard.get(Number(card.id)) ?? [] : [];
+    const current = cycleAt(mine, today);
+    const next = cycleAfter(mine, today);
+    const benefits = card ? bens.filter((b) => Number(b.card_id) === Number(card.id)) : [];
     return {
       ...u,
       display_name: u.nickname || card?.name || u.custom_name || "Card",
       bank: card?.bank || u.custom_bank,
       effective_fee: u.annual_fee_override ?? base,
       card,
-      benefits: card ? bens.filter((b) => Number(b.card_id) === Number(card.id)) : [],
+      benefits: card ? withCycleBenefits(Number(card.id), benefits, mine, today, (cy) => !!activations.get(`${u.id}:${cy.id}`)) : [],
+      cycle: mine.length
+        ? {
+            current,
+            next,
+            current_activated: current ? activations.get(`${u.id}:${current.id}`) ?? "" : "",
+            next_activated: next ? activations.get(`${u.id}:${next.id}`) ?? "" : "",
+          }
+        : null,
       user_benefits: ubens.filter((b) => Number(b.user_card_id) === u.id),
       open_offers: Number(offers.find((o) => Number(o.user_card_id) === u.id)?.n ?? 0),
       bonus: bonusProgress(u, card, Number(spentRows.find((x) => Number(x.user_card_id) === u.id)?.s ?? 0)),

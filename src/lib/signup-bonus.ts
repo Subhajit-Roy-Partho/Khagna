@@ -22,6 +22,8 @@ export type BonusProgress = {
   /** where the numbers came from: your own entry, or the catalog offer */
   source: "mine" | "catalog";
   spentAuto: boolean; // spent was computed from imported/entered transactions
+  /** the holder confirmed the bonus arrived (status "done" can also mean only that the spend target was met) */
+  received: boolean;
 };
 
 const DAY = 86_400_000;
@@ -153,6 +155,8 @@ export function bonusProgress(
   const mine = !!(uc.bonus_text || uc.bonus_target_spend !== null || uc.bonus_deadline);
   const fromCatalog = !mine && !!uc.opened_on && !!catalog?.signup_text && (catalog.signup_spend ?? 0) > 0 && (catalog.signup_days ?? 0) > 0;
   if (!mine && !fromCatalog) return null;
+  // a card opened long ago is not chasing today's welcome offer
+  if (!mine && fromCatalog && !uc.bonus_done && daysBetween(addDays(uc.opened_on, catalog!.signup_days ?? 0), today) > 60) return null;
 
   const target = mine ? uc.bonus_target_spend ?? 0 : catalog?.signup_spend ?? 0;
   // a tracked bonus always ends somewhere: legacy rows without a date get the default window from when they were added
@@ -181,6 +185,6 @@ export function bonusProgress(
     text, reward, target, spent, remaining, pct, deadline, daysLeft, deadlineAssumed,
     perDayNeeded: live && remaining > 0 ? Math.round((remaining / daysLeft!) * 100) / 100 : null,
     perMonthNeeded: live && remaining > 0 ? Math.round((remaining / daysLeft!) * 30 * 100) / 100 : null,
-    status, source: mine ? "mine" : "catalog", spentAuto,
+    status, source: mine ? "mine" : "catalog", spentAuto, received: !!uc.bonus_done,
   };
 }

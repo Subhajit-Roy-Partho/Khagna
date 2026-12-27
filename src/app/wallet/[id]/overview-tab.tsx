@@ -8,6 +8,7 @@ import ChoiceEditor from "@/components/wallet/ChoiceEditor";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { BenefitSheet, categoryLabel, placeLabel } from "@/components/wallet/BenefitForm";
 import BonusSection from "./bonus-section";
+import CyclePanel from "@/components/cycles/CyclePanel";
 import { api, feeText, fmtDate, ordinal, telHref, todayISO, usd, webHref } from "@/components/wallet/wallet-utils";
 
 type Row = {
@@ -52,6 +53,8 @@ export default function OverviewTab({
     })),
   ].sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.rate - a.rate);
 
+  // official cycle categories on file replace the manual "tick this quarter's categories" list
+  const pickSlots = slots.filter((s) => !(s.key === "rotating" && card.cycle?.current));
   const c = card.card;
   const contacts = [
     { label: "Customer care", href: telHref(c?.customer_care ?? ""), Icon: Phone, ext: false },
@@ -140,10 +143,12 @@ export default function OverviewTab({
 
       <BonusSection card={card} reload={reload} notify={notify} />
 
-      {slots.length > 0 && (
+      <CyclePanel card={card} reload={reload} />
+
+      {pickSlots.length > 0 && (
         <section aria-labelledby="choices-h" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <h2 id="choices-h" className="section-title">Categories you choose</h2>
-          {slots.map((s) => (
+          {pickSlots.map((s) => (
             <ChoiceEditor
               key={s.key}
               cardId={card.id}

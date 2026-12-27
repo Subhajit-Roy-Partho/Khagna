@@ -54,6 +54,24 @@ export function noCardNumber(s: string, label: string): string {
   return s;
 }
 
+const PAN_RUN = /\b(?:\d[ -]?){12,18}\d\b/g;
+const luhnOk = (digits: string) => {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+  }
+  return sum % 10 === 0;
+};
+/** Bulk text (statement lines): a card-number-like run that passes the Luhn check becomes ****last4 instead of being stored. */
+export function redactCardNumbers(s: string): string {
+  return s.replace(PAN_RUN, (run) => {
+    const digits = run.replace(/\D/g, "");
+    return digits.length >= 13 && digits.length <= 19 && luhnOk(digits) ? `****${digits.slice(-4)}` : run;
+  });
+}
+
 export function last4(v: unknown): string {
   const s = String(v ?? "").trim();
   if (!s) return "";
@@ -108,8 +126,8 @@ export function parseBenefit(b: Record<string, unknown>): BenefitInput {
     merchant_place: oneOf(b.merchant_place ?? "any", PLACE_IDS, "Place"),
     reward_rate: num(b.reward_rate, "Reward rate", 0, 100),
     reward_type: oneOf(b.reward_type ?? "cashback", ["cashback", "points", "miles"] as const, "Reward type"),
-    cap: str(b.cap, 200),
-    description: requiredStr(b.description, "Description", 200),
+    cap: noCardNumber(str(b.cap, 200), "Cap"),
+    description: noCardNumber(requiredStr(b.description, "Description", 200), "Description"),
     valid_to: dateStr(b.valid_to, "Valid until"),
   };
 }
@@ -120,7 +138,7 @@ export const OFFER_CADENCES = ["once", "monthly", "quarterly", "semiannual", "an
 export function parseOffer(b: Record<string, unknown>, partial: boolean) {
   const out: Record<string, string | number> = {};
   const has = (k: string) => b[k] !== undefined;
-  if (!partial || has("title")) out.title = requiredStr(b.title, "Title", 120);
+  if (!partial || has("title")) out.title = noCardNumber(requiredStr(b.title, "Title", 120), "Title");
   if (!partial || has("kind")) out.kind = oneOf(b.kind ?? "credit", OFFER_KINDS, "Kind");
   if (!partial || has("amount")) out.amount = num(b.amount ?? 0, "Amount", 0, 100_000);
   if (!partial || has("cadence")) out.cadence = oneOf(b.cadence ?? "once", OFFER_CADENCES, "Cadence");
@@ -131,7 +149,7 @@ export function parseOffer(b: Record<string, unknown>, partial: boolean) {
   if (!partial || has("activation_required")) out.activation_required = flag(b.activation_required);
   if (!partial || has("activated")) out.activated = flag(b.activated);
   if (has("activated_on")) out.activated_on = dateStr(b.activated_on, "Activated on");
-  if (!partial || has("share")) out.share = b.share === undefined ? 1 : flag(b.share);
+  if (!partial || has("share")) out.share = b.share === undefined ? 0 : flag(b.share);
   return out;
 }
 

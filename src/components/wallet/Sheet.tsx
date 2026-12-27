@@ -37,6 +37,12 @@ export default function Sheet({
   const descId = useId();
   const closeRef = useRef(onClose);
   const dismissRef = useRef(dismissible);
+  // typed into a field since the sheet opened: ask before a stray tap or Esc throws it away
+  const touchedRef = useRef(false);
+  const askClose = () => {
+    if (touchedRef.current && !window.confirm("Discard what you entered?")) return;
+    closeRef.current();
+  };
   useEffect(() => {
     closeRef.current = onClose;
     dismissRef.current = dismissible;
@@ -52,6 +58,7 @@ export default function Sheet({
   // scroll lock + focus handling
   useEffect(() => {
     if (!open) return;
+    touchedRef.current = false;
     const prevFocus = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -67,7 +74,7 @@ export default function Sheet({
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape") {
       e.stopPropagation(); // a nested dialog must not close its parent too
-      if (dismissRef.current) closeRef.current();
+      if (dismissRef.current) askClose();
       return;
     }
     if (e.key !== "Tab") return;
@@ -98,7 +105,7 @@ export default function Sheet({
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-6"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && dismissRef.current) closeRef.current();
+        if (e.target === e.currentTarget && dismissRef.current) askClose();
       }}
     >
       <div
@@ -109,6 +116,7 @@ export default function Sheet({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        onInput={() => { touchedRef.current = true; }}
         className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl outline-none sm:max-h-[88dvh] sm:rounded-2xl ${width}`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
@@ -118,7 +126,7 @@ export default function Sheet({
           </div>
           <button
             type="button"
-            onClick={() => dismissRef.current && closeRef.current()}
+            onClick={() => dismissRef.current && askClose()}
             aria-label="Close"
             className="-mr-2 grid grid-cols-[minmax(0,1fr)] h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-mute hover:bg-slate-100 hover:text-ink"
           >
