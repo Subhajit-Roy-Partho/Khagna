@@ -62,6 +62,12 @@ const r = (method: ReplayMethod, pattern: string, scope: AgentScope, load: Repla
 });
 
 export const REPLAY_TABLE: ReplayEntry[] = [
+  r("POST", "/api/wallet/upload", "wallet:write", () => import("@/app/api/wallet/upload/route"),
+    async ({ body }) => {
+      const files = Array.isArray(body.files) ? (body.files as { name?: unknown }[]) : [];
+      return `Import ${files.length || 1} bank or card file(s): ${clip(files.map((f) => String(f?.name ?? "")).join(", "), 160)}`;
+    },
+    (b) => b.dry_run === true),
   r("POST", "/api/wallet", "wallet:write", () => import("@/app/api/wallet/route"),
     async ({ body }) => {
       if (body.card_id) {

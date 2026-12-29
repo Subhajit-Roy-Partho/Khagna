@@ -28,8 +28,9 @@ export default function PrivacyPage() {
       </section>
 
       <section>
-        <h2 className="section-title">Reading statements and screenshots with an AI model</h2>
-        <p>This is optional. When you use it, the images or pages you choose are sent through this server to the AI provider you picked (OpenCode Go, OpenAI, Gemini, Anthropic or another endpoint) using <em>your own</em> API key. The key is not stored on the server; it stays on your device. The provider receives the images and handles them under its own terms, so hide the card number and CVV before you send a photo, and do not send statements you are not allowed to share. You review everything before it is saved.</p>
+        <h2 className="section-title">Reading statements, pages and screenshots with an AI model</h2>
+        <p>This is optional and nothing is sent without your tick. When you use it, the pictures, PDF pages and page text you choose are sent through this server to an AI model: either the built-in one, where this site offers it (OpenCode Go, model shown on the page), or a provider you pick (OpenCode Go, OpenAI, Gemini, Anthropic or another endpoint) with <em>your own</em> API key. Your key is not stored on the server; it stays on your device. Long account and card numbers are cut out of text before it is sent, but pictures are sent as they are, so cover the card number and CVV. The provider handles what it receives under its own terms; do not send what you are not allowed to share. Khagna does not keep the text or pictures, only how many reads you used each day. You review everything before it is saved.</p>
+        <p className="mt-2">If you ask for a written summary after a file import, only totals and subscription names are sent. If you ask for help with an unknown file layout, only the column names and three rows are sent.</p>
       </section>
 
       <section>

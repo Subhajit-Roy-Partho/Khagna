@@ -245,10 +245,11 @@ export default function SettingsPage() {
                 <span className="icon-tile shrink-0"><ScanText size={16} aria-hidden /></span>
                 <div className="min-w-0">
                   <h2 className="section-title">Statement reader &amp; backup</h2>
-                  <p className="mt-0.5 text-sm text-ink-mute">Read statements and screenshots with your own AI key, and back up your data to a file or your Google Drive.</p>
+                  <p className="mt-0.5 text-sm text-ink-mute">Import bank files, scan pages and screenshots, and back up your data to a file or your Google Drive.</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link href="/wallet/import" className="btn btn-secondary btn-sm">Import files <ArrowRight size={14} aria-hidden /></Link>
                 <Link href="/wallet/ai-import" className="btn btn-secondary btn-sm">AI reader <ArrowRight size={14} aria-hidden /></Link>
                 <Link href="/settings/backup" className="btn btn-secondary btn-sm">Backup <ArrowRight size={14} aria-hidden /></Link>
               </div>

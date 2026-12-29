@@ -2,7 +2,6 @@
 // Turn what the holder picks (photos, screenshots, PDF statements) into small JPEG images for the AI reader (docs/25),
 // entirely in the browser: nothing is uploaded until they press "Read".
 import type { ImagePart } from "./providers";
-import type { Extraction, ExtractedTxn } from "./extract";
 
 export const MAX_FILES = 12;
 export const MAX_PDF_PAGES = 8;
@@ -113,41 +112,4 @@ export function batchImages<T extends ImagePart>(images: T[]): T[][] {
   }
   if (cur.length) batches.push(cur);
   return batches;
-}
-
-/** Combine the extractions of several requests into one (duplicates inside overlapping screenshots are dropped). */
-export function mergeExtractions(list: Extraction[]): Extraction {
-  const first = list[0];
-  const seen = new Map<string, number>();
-  const txns: ExtractedTxn[] = [];
-  for (const e of list) {
-    const perBatch = new Map<string, number>();
-    for (const t of e.transactions) {
-      const k = `${t.date}|${t.amount}|${t.merchant.toLowerCase()}`;
-      const n = (perBatch.get(k) ?? 0) + 1;
-      perBatch.set(k, n);
-      // the same line twice inside ONE screenshot is real (two identical coffees); repeated across screenshots is overlap
-      if (n > (seen.get(k) ?? 0)) {
-        txns.push(t);
-        seen.set(k, n);
-      }
-    }
-  }
-  const pick = <T,>(f: (e: Extraction) => T, empty: (v: T) => boolean): T => (list.map(f).find((v) => !empty(v)) ?? f(first));
-  return {
-    doc_kind: first.doc_kind,
-    card: pick((e) => e.card, (c) => !c.last4 && !c.name),
-    statement: {
-      period_start: pick((e) => e.statement.period_start, (v) => !v),
-      period_end: pick((e) => e.statement.period_end, (v) => !v),
-      due_date: pick((e) => e.statement.due_date, (v) => !v),
-      new_balance: pick((e) => e.statement.new_balance, (v) => v === null),
-      minimum_payment: pick((e) => e.statement.minimum_payment, (v) => v === null),
-      credit_limit: pick((e) => e.statement.credit_limit, (v) => v === null),
-      apr: pick((e) => e.statement.apr, (v) => v === null),
-    },
-    transactions: txns,
-    offers: list.flatMap((e) => e.offers).filter((o, i, a) => a.findIndex((x) => x.title.toLowerCase() === o.title.toLowerCase() && x.merchant === o.merchant) === i),
-    notes: [...new Set(list.flatMap((e) => e.notes))].slice(0, 8),
-  };
 }

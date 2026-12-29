@@ -64,6 +64,9 @@ Proposals wait 14 days, then expire. Up to 100 proposals can wait per person.
 | `POST /api/wallet/accounts/[id]/statements` | `wallet:write` | insert or update by `period_end` |
 | `POST /api/wallet/accounts/[id]/transactions` | `wallet:write` | max 500; in propose mode the body limit is 50 KB, so send smaller chunks |
 | `DELETE` on `.../statements?statement_id=`, `/accounts/[id]`, `.../transactions?txn_id=` or `?all=1` | `wallet:write` | always queued |
+| `POST /api/wallet/upload` | `wallet:write` | CSV/OFX/QFX/QIF files as text (docs/29); **`dry_run:true` never writes and runs directly**; a queued body is at most 50 KB |
+| `GET /api/wallet/upload/analysis?cards=&accounts=` | `wallet:read` | computed spend, cash flow, recurring, fees (docs/29) |
+| `POST /api/wallet/transactions/import` | `wallet:write` | card rows across cards; `dry_run:true` previews |
 | `PUT /api/extras/[id]/state` | `wallet:write` | `{activated?, hidden?}` |
 | `POST /api/suggestions` | `suggest` | see section 6 |
 | `POST /api/extras` | `suggest` | share an extra benefit (stored unverified; needs `expires_on`) |
@@ -110,6 +113,8 @@ in the same `proposed` object (a repeat before review replaces the earlier one; 
 - Use the least scope that works; prefer propose mode; add an `X-Agent-Note`.
 - Do not re-send a queued request; poll `GET /api/wallet` or wait for the person.
 - To load many cards at once, build the YAML/JSON import file (docs/15), call `POST /api/wallet/import` with `mode:"preview"`, show the plan to the person, then `apply`.
+
+A plain-text version of this guide for agents is public at `/api/agent/instructions` and `/llms.txt`.
 
 ## 8. Minimal example
 

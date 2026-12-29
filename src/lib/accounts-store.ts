@@ -178,6 +178,7 @@ export async function deleteAccountStatement(email: string, accountId: number, s
 // ---------------------------------------------------------------- account transactions
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
 export type TxnInsertResult = { total: number; added: number; skipped: number };
+export type TxnInsertOptions = { source?: unknown; dedupe?: boolean; dryRun?: boolean; maxRows?: number };
 
 /**
  * Validate every row first, then insert in one atomic batch, skipping duplicates.
@@ -185,11 +186,12 @@ export type TxnInsertResult = { total: number; added: number; skipped: number };
  * dedupe=false (manual entry) always inserts. null = not your account.
  */
 export async function insertAccountTransactions(
-  email: string, accountId: number, rawRows: unknown, opts: { source?: unknown; dedupe?: boolean } = {}
+  email: string, accountId: number, rawRows: unknown, opts: TxnInsertOptions = {}
 ): Promise<TxnInsertResult | null> {
   if (!(await ownsAccount(email, accountId))) return null;
   if (!Array.isArray(rawRows) || !rawRows.length) throw new ValidationError("transactions must be a non-empty array.");
-  if (rawRows.length > MAX_ACCOUNT_TXN_ROWS) throw new ValidationError(`At most ${MAX_ACCOUNT_TXN_ROWS} transactions per request.`);
+  const max = opts.maxRows ?? MAX_ACCOUNT_TXN_ROWS;
+  if (rawRows.length > max) throw new ValidationError(`At most ${max} transactions per request.`);
   const source = (STATEMENT_SOURCES as readonly string[]).includes(String(opts.source)) ? String(opts.source) : "manual";
   const parsed = rawRows.map((r, i) => parseAccountTxn(r, i));
   const have = Number((await one("SELECT COUNT(*) AS n FROM account_transactions WHERE user_email=?", [email]))?.n);
@@ -210,6 +212,17 @@ export async function insertAccountTransactions(
       args: [email, accountId, t.date, t.description, t.amount, t.category, t.kind, t.balance_after, key, source] as InValue[],
     };
   });
+  if (opts.dryRun) {
+    const stored = new Set<string>();
+    const keys = stmts.map((s) => String(s.args[8]));
+    for (let i = 0; i < keys.length; i += 400) {
+      const part = keys.slice(i, i + 400);
+      const q = await (await db()).execute({ sql: `SELECT dedupe_key FROM account_transactions WHERE account_id=? AND user_email=? AND dedupe_key IN (${part.map(() => "?").join(",")})`, args: [accountId, email, ...part] });
+      for (const r of q.rows as unknown as Row[]) stored.add(String(r.dedupe_key));
+    }
+    const fresh = new Set(keys.filter((k) => !stored.has(k))).size;
+    return { total: parsed.length, added: fresh, skipped: parsed.length - fresh };
+  }
   const res = await (await db()).batch(stmts, "write");
   const added = res.reduce((n, r) => n + r.rowsAffected, 0);
   return { total: parsed.length, added, skipped: parsed.length - added };

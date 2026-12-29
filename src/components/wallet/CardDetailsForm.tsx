@@ -1,6 +1,8 @@
 "use client";
 // The per-card detail fields, shared by the add-card flow (step 2) and the card Settings tab.
 import type { CardStatus, HolderType, UserCard } from "@/lib/wallet-types";
+import ScanFill from "@/components/ai/ScanFill";
+import type { ScanAccount } from "@/lib/ai/scan";
 import HolderTypePicker from "./HolderTypePicker";
 import { MONTHS, todayISO, usd } from "./wallet-utils";
 
@@ -129,6 +131,25 @@ export default function CardDetailsForm({
   const set = <K extends keyof CardForm>(k: K, v: CardForm[K]) => onChange({ ...form, [k]: v });
   const notPrimary = form.holder_type !== "primary";
 
+  // values read from a page or screenshot; only fields that were seen are changed
+  function fill(a: ScanAccount) {
+    const next = { ...form };
+    const put = (k: "credit_limit" | "apr" | "due_day" | "statement_day" | "fee_override", v: number | null) => { if (v !== null) next[k] = String(v); };
+    if (a.last4) next.last4 = a.last4;
+    put("credit_limit", a.credit_limit);
+    put("apr", a.apr);
+    put("due_day", a.due_day);
+    put("statement_day", a.statement_date ? Number(a.statement_date.slice(8, 10)) : null);
+    put("fee_override", a.annual_fee !== null && a.annual_fee !== catalogFee ? a.annual_fee : null);
+    if (a.balance !== null) {
+      next.balance = String(a.balance);
+      next.balance_as_of = a.balance_as_of || todayISO();
+    }
+    const facts = [a.available_credit !== null ? `available credit $${a.available_credit}` : "", a.rewards_balance !== null ? `rewards balance ${a.rewards_balance}` : "", a.autopay ? `autopay ${a.autopay}` : ""].filter(Boolean);
+    if (facts.length) next.notes = [...next.notes.split("\n").filter((l) => l && !l.startsWith("Scanned ")), `Scanned ${todayISO()}: ${facts.join("; ")}`].join("\n").slice(0, 1000);
+    onChange(next);
+  }
+
   function setHolder(h: HolderType) {
     // moving to a non-primary role: default the fee to $0 (the common case), still editable
     const fee = h !== "primary" && form.holder_type === "primary" && form.fee_override === "" ? "0" : form.fee_override;
@@ -137,6 +158,8 @@ export default function CardDetailsForm({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <ScanFill type="card" last4={form.last4} onFill={fill} />
+
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         <Field label="Nickname (optional)" error={errors.nickname}>
           <input className="input" value={form.nickname} maxLength={60} onChange={(e) => set("nickname", e.target.value)} placeholder="e.g. Everyday card" autoComplete="off" />

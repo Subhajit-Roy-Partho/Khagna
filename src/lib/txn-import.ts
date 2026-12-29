@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { InStatement } from "@libsql/client";
 import { getDb, initDb } from "./db";
 import { MAX_ROWS, MAX_TXNS_PER_USER, TxnBadRequest, alnum, parseRowRaw, resolveCategory } from "./txn-store";
+import { CATEGORY_IDS } from "./wallet-types";
 import { applyCompiled, compileRules } from "./txn-rules";
 import { loadRuleInputs } from "./txn-rules-store";
 import { ensureLabelIds, labelMap, parseLabelNames } from "./txn-labels-store";
@@ -21,6 +22,8 @@ export type ImportOptions = {
   hashDedupe?: boolean;
   /** name of the array in error messages */
   fieldName?: string;
+  /** file uploads (docs/29) may exceed the per-request API limit; the n-th-occurrence counter needs one call */
+  maxRows?: number;
 };
 
 export type ImportPreviewRow = {
@@ -107,7 +110,8 @@ const chunk = <T,>(a: T[], n: number): T[][] => { const o: T[][] = []; for (let 
 export async function importRows(email: string, rawRows: unknown, opts: ImportOptions = {}): Promise<ImportResult> {
   const field = opts.fieldName ?? "rows";
   if (!Array.isArray(rawRows) || !rawRows.length) throw new TxnBadRequest(`${field} must be a non-empty array.`);
-  if (rawRows.length > MAX_ROWS) throw new TxnBadRequest(`At most ${MAX_ROWS} ${field} per request.`);
+  const max = opts.maxRows ?? MAX_ROWS;
+  if (rawRows.length > max) throw new TxnBadRequest(`At most ${max} ${field} per request.`);
   // 1. strict validation of every row (first problem wins) before anything else happens
   const parsed = rawRows.map((raw, i) => {
     const p = parseRowRaw(raw, i);
@@ -121,7 +125,9 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
     if (r.labels !== undefined && r.labels !== null) {
       try { labels = parseLabelNames(r.labels, "labels"); } catch (e) { throw new TxnBadRequest(`Row ${i + 1}: ${(e as Error).message}`); }
     }
-    return { ...p, card, labels };
+    // docs/29: a bank file's own category (weaker than the user's rules) and "not spending" rows (card payments)
+    const hint = typeof r.category_hint === "string" && (CATEGORY_IDS as readonly string[]).includes(r.category_hint) ? r.category_hint : "";
+    return { ...p, card, labels, hint, skip: r.excluded === 1 || r.excluded === true };
   });
 
   await initDb();
@@ -150,10 +156,10 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
       return;
     }
     const o = applyCompiled(compiled, p.merchant);
-    const c = resolveCategory(p.merchant, p.category, o.category);
+    const c = resolveCategory(p.merchant, p.category, o.category || p.hint);
     plans.push({
       idx, cardId, posted_on: p.posted_on, merchant: p.merchant, amount: p.amount, category: c.category, merchant_id: c.merchant_id,
-      note: p.note, external_id: p.external_id, excluded: o.excluded ? 1 : 0, labelNames: p.labels, ruleLabelIds: o.labels, ruleIds: o.matched, duplicate: false,
+      note: p.note, external_id: p.external_id, excluded: o.excluded || p.skip ? 1 : 0, labelNames: p.labels, ruleLabelIds: o.labels, ruleIds: o.matched, duplicate: false,
     });
   });
 

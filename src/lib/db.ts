@@ -293,6 +293,13 @@ export const ACCOUNTS_SCHEMA: string[] = [
   )`,
   "CREATE INDEX IF NOT EXISTS idx_acct_txn_acct ON account_transactions(account_id, date)",
   "CREATE INDEX IF NOT EXISTS idx_acct_txn_user ON account_transactions(user_email)",
+  // calls to the server-provided model, per user and day; user_email "*" is the global count (docs/29)
+  `CREATE TABLE IF NOT EXISTS llm_usage (
+    user_email TEXT NOT NULL,
+    day TEXT NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_email, day)
+  )`,
 ];
 
 export const SCHEMA_SQL = `

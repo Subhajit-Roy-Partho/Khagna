@@ -1,4 +1,5 @@
 "use client";
+import scanAccount from "@/components/accounts/scanAccount";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -210,7 +211,7 @@ function AccountView({ id }: { id: number }) {
       </section>
 
       {dialog?.kind === "edit" && (
-        <FormSheet title="Edit account" fields={ACCOUNT_FIELDS} initial={toValues(ACCOUNT_FIELDS, account)} onClose={() => setDialog(null)}
+        <FormSheet title="Edit account" extra={scanAccount} fields={ACCOUNT_FIELDS} initial={toValues(ACCOUNT_FIELDS, account)} onClose={() => setDialog(null)}
           onSubmit={(v) => send(base, "PATCH", toPayload(ACCOUNT_FIELDS, v, true), "Account saved.")} />
       )}
       {dialog?.kind === "statement" && (

@@ -4,6 +4,9 @@ Optional feature at **Wallet → Scan statement** (`/wallet/ai-import`). The use
 PDF or offer list; a vision model reads it; the user **reviews** the result; then it is saved to the Khagna wallet or only to
 the device. Nothing is saved before the review step.
 
+> Since docs/29 this page reads pasted page text too, finds several cards and bank accounts at once, and can use a model
+> provided by the server. Where the two documents differ, docs/29 is current.
+
 ## Flow
 
 1. **Connection** (`ConnectionCard`): choose a provider, model and API key. "Test" sends a tiny text request.

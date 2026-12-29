@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, ChevronRight, Landmark, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Landmark, Plus, Upload } from "lucide-react";
 import { ACCOUNT_TYPES, type BankAccount } from "@/lib/accounts-types";
+import scanAccount from "@/components/accounts/scanAccount";
 import FormSheet, { toPayload, toValues, type Values } from "@/components/accounts/FormSheet";
 import { ACCOUNT_FIELDS } from "@/components/accounts/fields";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
@@ -57,7 +58,10 @@ function Accounts() {
           <h1 className="page-title">Bank accounts</h1>
           <p className="page-sub">Checking and savings, with statements and transactions. Last 4 digits only.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add account</button>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/wallet/import" className="btn btn-secondary" data-testid="import-link"><Upload size={16} aria-hidden /> Import files</Link>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add account</button>
+        </div>
       </div>
       {error && (
         <div role="alert" className="notice notice-error flex flex-wrap items-center justify-between gap-2">
@@ -98,7 +102,7 @@ function Accounts() {
           </ul>
         </>
       )}
-      {adding && <FormSheet title="Add bank account" fields={ACCOUNT_FIELDS} initial={toValues(ACCOUNT_FIELDS, null, DEFAULTS)} onSubmit={add} onClose={() => setAdding(false)} />}
+      {adding && <FormSheet title="Add bank account" extra={scanAccount} fields={ACCOUNT_FIELDS} initial={toValues(ACCOUNT_FIELDS, null, DEFAULTS)} onSubmit={add} onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -29,6 +29,9 @@ Environment Variables** (exact lowercase names; the code reads these first):
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` *(optional)* | Google OAuth sign-in |
 | `NEXTAUTH_SECRET` *(required if any OAuth is used)* | NextAuth session encryption (`openssl rand -base64 32`) |
 | `CRON_SECRET` *(required for the weekly crawl)* | Vercel cron sends it as `Authorization: Bearer …` to `GET /api/crawl?run=1` (`openssl rand -hex 32`); without it only an admin can run that path |
+| `KHAGNA_LLM_API_KEY` *(optional)* | OpenCode Go key for the built-in reader (docs/29); without it users bring their own key |
+| `KHAGNA_LLM_MODEL` *(optional)* | default `deepseek-v4.1-flash` |
+| `KHAGNA_LLM_DAILY_PER_USER` / `KHAGNA_LLM_DAILY_GLOBAL` *(optional)* | daily call limits, default 40 and 1000; 0 switches the built-in reader's calls off |
 
 `NEXT_PUBLIC_GA_ID` is not needed — the GA tag ID is constants in `layout.tsx`.
 

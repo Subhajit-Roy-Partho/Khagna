@@ -67,6 +67,8 @@ export const AGENT_ENDPOINTS: SpecEndpoint[] = [
   { method: "POST", path: "/api/wallet/[id]/transactions", scope: "wallet:write", writes: W, summary: "Add up to 1000 transactions (duplicates by external_id are skipped).", body: { transactions: "[{posted_on, merchant, amount, category?, note?, external_id?}]", source: "manual|csv?" } },
   { method: "DELETE", path: "/api/wallet/[id]/transactions", scope: "wallet:write", writes: "always-queued", query: { txn_id: "transaction id", all: "1 = every transaction of the card" }, summary: "Remove transactions (always a proposal)." },
   { method: "POST", path: "/api/wallet/import", scope: "wallet:write", writes: W, summary: "Import a wallet YAML/JSON file (docs/15). mode:'preview' is a dry run that never writes and is always direct; mode:'apply' follows the token mode.", body: { content: "file text", format: "yaml|json|auto?", mode: "preview|apply", on_conflict: "skip|merge|replace?", skip_errors: "boolean?" } },
+  { method: "POST", path: "/api/wallet/upload", scope: "wallet:write", writes: W, summary: "Upload CSV/OFX/QFX/QIF files as text; format, card or account and duplicates are worked out by the server. dry_run first. A proposal body is at most 50 KB: send small files, or use a token that writes directly.", body: { files: "[{name, content, card_id?, account_id?, create?: {bank, name, type?, last4?}, kind?: card|account, flip?}] up to 10", dry_run: "true = preview only, never writes", create_missing: "true = create the card / account when none matches" } },
+  { method: "GET", path: "/api/wallet/upload/analysis", scope: "wallet:read", readOnly: true, query: { cards: "wallet card ids, comma separated", accounts: "bank account ids, comma separated" }, summary: "Spend by category and month, money in and out, recurring charges, fees, interest and better-card figures for stored transactions." },
   { method: "POST", path: "/api/wallet/transactions/import", scope: "wallet:write", writes: W, body: { rows: "[{posted_on, merchant, amount, category?, note?, labels?, card? (last4 or name), external_id?}] up to 1000", default_card_id: "wallet card id (optional)", dry_run: "true = preview only, never writes" }, summary: "Import transactions across cards; dry_run previews without changing anything." },
   { method: "PATCH", path: "/api/wallet/transactions/[txnId]", scope: "wallet:write", writes: W, body: { "...": "posted_on, merchant, amount, category, note, excluded, reviewed, labels (names)" }, summary: "Edit or label one transaction." },
   { method: "DELETE", path: "/api/wallet/transactions/[txnId]", scope: "wallet:write", writes: "always-queued", summary: "Delete one transaction (always needs the user's approval)." },
@@ -90,6 +92,7 @@ export const AGENT_SPEC = {
   name: "Khagna agent API",
   version: 1,
   docs: "docs/22-agent-guide.md",
+  instructions: "/api/agent/instructions (also /llms.txt): plain-text guide for an AI agent",
   auth: {
     type: "bearer",
     header: "Authorization: Bearer khg_<secret>",

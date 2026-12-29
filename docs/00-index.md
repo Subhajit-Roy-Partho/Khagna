@@ -25,6 +25,8 @@ Welcome to the Khagna docs. Start here, then go deeper as needed.
 | [21 — Agent access](21-agent-access.md) | Scoped tokens, approval queue, replay, rate limit, threat model |
 | [22 — Agent guide](22-agent-guide.md) | Copy-paste guide for an AI assistant or script (auth, routes, suggestions) |
 | [27 — Accounts and statements](27-accounts-and-statements.md) | Card statement history, bank accounts, their routes and JSON contract |
+| [28 — Bank export guides](28-bank-export-guides.md) | How users download their own data, bank by bank |
+| [29 — Import without typing](29-import.md) | File drop zone, page and screenshot scan, built-in model, agent instructions |
 
 **Fastest paths:**
 - *Just want to run it?* → README.md, then `06-deployment.md`.

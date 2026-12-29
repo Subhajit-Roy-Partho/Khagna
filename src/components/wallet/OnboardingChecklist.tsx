@@ -71,8 +71,8 @@ export function buildChecklist(cards: WalletCard[], extras: Extra[] | null, txnM
     },
     {
       id: "txn", title: "Import transactions", done: hasTxns,
-      detail: hasTxns ? "Spending is flowing in." : active.length === 0 ? noCards : "Import a CSV from your issuer to see rewards earned and bonus progress.",
-      href: card(first, "transactions"),
+      detail: hasTxns ? "Spending is flowing in." : "Drop the CSV files from your bank; cards and accounts are matched for you.",
+      href: "/wallet/import",
     },
   ];
 }

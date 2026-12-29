@@ -34,22 +34,6 @@ export const MAX_OFFERS = 40;
 
 const CATEGORY_IDS = new Set<string>(CATEGORIES.map((c) => c.id));
 
-export const SYSTEM_PROMPT = `You read photos, screenshots and PDF pages of credit-card statements, card apps and offer lists, and return ONE JSON object. You never chat.
-Rules:
-- Copy only what is visible. Never invent, guess or complete values. If a field is not visible use null or "" (or [] for lists).
-- NEVER output a full card number. If a card number is shown, output only its last 4 digits in card.last4.
-- Dates are ISO YYYY-MM-DD. If the year is not printed, infer it from the statement period; if unsure, leave the date "" and add a note.
-- Amounts are plain numbers in the statement currency, no symbols. Purchases and fees are POSITIVE. Payments, credits and refunds are NEGATIVE. Parentheses or a trailing minus mean negative.
-- Do not include running balances, totals or section headers as transactions. Ignore advertisements.
-- category must be one of: grocery, dining, fuel, travel, online, pharmacy, shopping, utilities, transit, entertainment, other. Use "" if unsure.
-- kind is one of: purchase, refund, payment, fee, interest, other.
-Return exactly this shape and nothing else (no markdown fences):
-{"doc_kind":"statement|transactions|card|offers|other","card":{"issuer":"","name":"","last4":""},"statement":{"period_start":"","period_end":"","due_date":"","new_balance":null,"minimum_payment":null,"credit_limit":null,"apr":null},"transactions":[{"date":"","merchant":"","amount":0,"category":"","kind":"purchase"}],"offers":[{"title":"","merchant":"","amount":0,"expires_on":"","activation_required":false}],"notes":[""]}`;
-
-export function userPrompt(hint?: { cardName?: string; today?: string }): string {
-  return `Extract the data from the attached image(s).${hint?.cardName ? ` The user says this belongs to: ${hint.cardName.slice(0, 80)}.` : ""}${hint?.today ? ` Today is ${hint.today}.` : ""} Return the JSON object only.`;
-}
-
 // ---------------------------------------------------------------------------
 
 const PAN_RUN = /(?:\d[ -]?){12,18}\d/g;
@@ -166,28 +150,4 @@ export function normalizeExtraction(raw: unknown): { extraction: Extraction; war
 
   const notes = (Array.isArray(r.notes) ? r.notes : []).map((n) => cleanField(n, 200)).filter(Boolean).slice(0, 8);
   return { extraction: { doc_kind, card, statement, transactions: txns, offers, notes }, warnings };
-}
-
-/** Reply text -> a validated extraction, or an error string. */
-export function parseExtraction(text: string): { ok: true; extraction: Extraction; warnings: string[] } | { ok: false; error: string } {
-  if (!text.trim()) return { ok: false, error: "The model returned nothing. Try again or use a model with image support." };
-  const json = extractJson(text);
-  if (!json || typeof json !== "object") return { ok: false, error: "The model did not return readable data. Try a clearer image or another model." };
-  const { extraction, warnings } = normalizeExtraction(json);
-  const empty = !extraction.transactions.length && !extraction.offers.length && extraction.statement.new_balance === null && !extraction.card.name && !extraction.card.last4 && !extraction.statement.due_date;
-  if (empty) return { ok: false, error: "Nothing readable was found in the image. Make sure the text is sharp and fully visible." };
-  return { ok: true, extraction, warnings };
-}
-
-/** Rows for POST /api/wallet/transactions/import (send default_card_id with them). Payments are left out unless asked: they are not spending. */
-export function toImportRows(txns: ExtractedTxn[], opts: { statementTag?: string; includePayments?: boolean } = {}) {
-  return txns
-    .filter((t) => opts.includePayments || t.kind !== "payment")
-    .map((t) => ({
-      posted_on: t.date,
-      merchant: t.merchant,
-      amount: t.amount,
-      ...(t.category && t.category !== "other" ? { category: t.category } : {}),
-      note: opts.statementTag ? `AI import ${opts.statementTag}`.slice(0, 200) : "AI import",
-    }));
 }

@@ -1,6 +1,6 @@
 "use client";
 // A small config-driven add / edit dialog for the statement and bank-account forms.
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import Sheet from "@/components/wallet/Sheet";
 
 export type FieldDef = {
@@ -39,7 +39,7 @@ export function toPayload(fields: FieldDef[], values: Values, edit: boolean): Re
 }
 
 export default function FormSheet({
-  title, description, fields, initial, submitLabel = "Save", onSubmit, onClose,
+  title, description, fields, initial, submitLabel = "Save", onSubmit, onClose, extra,
 }: {
   title: string;
   description?: string;
@@ -49,6 +49,8 @@ export default function FormSheet({
   /** resolve with "" on success, or the error to show */
   onSubmit: (values: Values) => Promise<string>;
   onClose: () => void;
+  /** shown above the fields, e.g. "Scan to fill"; it may set values */
+  extra?: (values: Values, fill: (v: Values) => void) => ReactNode;
 }) {
   const formId = useId();
   const [values, setValues] = useState<Values>(initial);
@@ -88,6 +90,7 @@ export default function FormSheet({
         </div>
       }
     >
+      {extra && <div className="mb-3">{extra(values, (v) => setValues((s) => ({ ...s, ...v })))}</div>}
       <form id={formId} onSubmit={submit} noValidate className="grid grid-cols-2 gap-3">
         {fields.map((f) => {
           const err = tried ? problem(f) : "";

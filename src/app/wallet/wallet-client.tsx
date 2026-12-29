@@ -300,8 +300,8 @@ function WalletView() {
           <Link href="/wallet/ai-import" data-testid="ai-import-link" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
             <span className="icon-tile shrink-0" aria-hidden><ScanText size={17} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-ink">Read a statement or screenshot</span>
-              <span className="block text-[13px] text-ink-mute">An AI model of your choice turns a photo or PDF into transactions you review.</span>
+              <span className="block text-[15px] font-semibold text-ink">Scan a page or screenshot</span>
+              <span className="block text-[13px] text-ink-mute">Paste a bank page or add a screenshot; review and save.</span>
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
           </Link>
@@ -370,6 +370,14 @@ function QuickLinks({ cards, today }: { cards: WalletCard[]; today: string }) {
   const r = rule524(cards, today);
   return (
     <nav aria-label="More tools" className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+      <Link href="/wallet/import" data-testid="import-link" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2 sm:col-span-2">
+        <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><Upload size={17} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Import bank and card files</span>
+          <span className="block truncate text-[12.5px] text-ink-mute">Drop CSV, OFX or QIF downloads; no typing</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+      </Link>
       <Link href="/wallet/accounts" data-testid="accounts-link" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2 sm:col-span-2">
         <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><Landmark size={17} /></span>
         <span className="min-w-0 flex-1">
