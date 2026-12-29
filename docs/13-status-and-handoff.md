@@ -34,8 +34,9 @@
 5. **Tests**: no automated integration test for the wallet/admin APIs against a running server; the agents tested the
    libs and handlers against scratch SQLite copies. Browser QA of `/wallet`, `/admin`, `/cards` at 375 px is outstanding.
 6. Small tap targets remain on `/stores` (+/− buttons, a few links); a few files still use `★/✓` glyphs and framer-motion.
-7. `GET /api/crawl?run=1` (cron) is unauthenticated; consider a `CRON_SECRET` check.
-8. `signin` ignores `callbackUrl` (visitors to `/admin` land on `/` after login).
+7. Done: `GET /api/crawl?run=1` needs `Authorization: Bearer $CRON_SECRET` or an admin session. **Set `CRON_SECRET`
+   in Vercel** (and redeploy); without it the weekly cron gets 401/403 and only an admin can run it.
+8. Done: `signin` honours `callbackUrl` for same-origin paths only (`src/lib/safe-redirect.ts`).
 9. Rotate the Turbo token and any Vercel token pasted into `.env.local` if they were shared anywhere.
 
 ## Verified vs. not

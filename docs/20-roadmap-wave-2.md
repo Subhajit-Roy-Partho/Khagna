@@ -10,7 +10,7 @@ Written 2026-12-16 after the extras / suggestions work (docs/19). Ordered by val
 | 2 | **Cheat sheet** ("which card at the register") | The finder answers "best card for X" with all 54 cards; at a till you want *my* cards only, instantly, offline. Per category plus popular stores, runner-up, printable, cached for offline. | **done**: `/wallet/cheatsheet`, print stylesheet, offline snapshot, PWA shortcut |
 | 3 | **Applications / 5-24 tracker** | Chase commonly declines applicants with 5+ personal cards opened in 24 months. Computed from `opened_on`; says when the count drops under 5. Labelled "rule of thumb, not issuer policy". | **done**: 5/24 card on `/wallet/upcoming` plus a link tile on `/wallet` |
 | 4 | **Account safety**: change password, delete account and all data | Privacy basics we do not have yet (checked 2026-12-16: no delete, no change-password). Delete asks for the password, removes wallet, transactions, offers, extras state, suggestions; the sole admin cannot delete themselves. Password reset by e-mail needs a mail provider: out of scope until the owner picks one. | planned |
-| 5 | **Annual-fee review** | "Is this card still worth it?" per card: rewards earned (from transactions) + credits used vs the fee, shown 60 days before the fee posts, with keep / downgrade / cancel notes. | planned |
+| 5 | **Annual-fee review** | "Is this card still worth it?" per card: rewards earned (from transactions) + credits used vs the fee, shown 60 days before the fee posts, with keep / downgrade / cancel notes. | **done**: `src/lib/fee-review.ts`, `GET /api/wallet/fee-review`, `/wallet/fee-review` |
 | 6 | **Compare cards** | Pick 2-3 cards, see rates by category, fee, sign-up bonus, extras side by side (`/cards/compare?ids=`). | **done**: `src/lib/compare.ts`, `src/app/cards/compare/`, finder chips + sticky bar (`src/components/cards/CompareControls.tsx`) |
 | 7 | **Basket to card** | The grocery basket optimiser knows the total; suggest the best grocery card from the wallet at checkout. | **done**: `src/lib/pay-with.ts`, `src/components/basket/PayWithCard.tsx` |
 | 8 | **Push reminders** | Real push (VAPID + service worker) for urgent deadlines; needs keys and a scheduled job (Vercel cron). | planned, needs owner decision on keys |
@@ -37,6 +37,14 @@ Written 2026-12-16 after the extras / suggestions work (docs/19). Ordered by val
 ### 5/24
 - Card on `/wallet/upcoming` and wallet overview: "Chase 5/24: 3 of 5" with the list of counted cards and their drop-off dates, `unknownDates`
   hint ("N cards have no opening date"). Text: "A community rule of thumb, not published by Chase. Business cards are usually not counted."
+
+### Annual-fee review (item 5, done)
+- `GET /api/wallet/fee-review` (session only, `private, no-store`; optional `today` as for deadlines) -> `{ ok, today, reviews, no_fee }`.
+  Open cards with an effective fee above $0 (override included) are reviewed; the rest are listed in `no_fee`.
+- Value = rewards estimated from purchases in the last 365 days (excluded rows and issuer fees/interest left out, stated spending caps applied) + offers marked used in that time. Activated extras are listed but have no dollar value.
+- Verdict from value / fee: keep >= 1.15, borderline >= 0.85, else consider downgrade. "Not enough data" under 5 purchases or 90 days of history, unless used credits alone cover the fee. History between 90 and 330 days is scaled to a year and says so.
+- Page `/wallet/fee-review` (linked from Coming up): soonest fee first, "Decide soon" within 60 days of the fee.
+- Limits: today's rates and picks are applied to the whole year; cap handling is approximate; no comparison with a no-fee card.
 
 ## Safety rules for this wave
 Read-only for catalog data; account deletion is the only destructive route and requires the current password.

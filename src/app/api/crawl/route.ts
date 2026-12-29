@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import { runPipeline, ALL_RETAILERS } from "@/lib/crawl/pipeline";
@@ -42,8 +43,24 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/**
+ * Who may start a run with GET: Vercel cron (it sends `Authorization: Bearer $CRON_SECRET` when that env var is set)
+ * or a signed-in admin. With CRON_SECRET unset, only an admin.
+ */
+async function authorizeRun(req: NextRequest): Promise<Response | null> {
+  const secret = process.env.CRON_SECRET;
+  const header = req.headers.get("authorization") ?? "";
+  if (secret) {
+    // hashes make both sides the same length, as timingSafeEqual requires
+    const digest = (s: string) => createHash("sha256").update(s).digest();
+    if (timingSafeEqual(digest(header), digest(`Bearer ${secret}`))) return null;
+  }
+  const auth = await requireAdmin();
+  return "error" in auth ? auth.error : null;
+}
+
 // GET /api/crawl — recent crawl runs + Tempe store coverage.
-// GET /api/crawl?run=1[&retailers=frys&queries=milk,eggs&limit=5] — trigger a run.
+// GET /api/crawl?run=1[&retailers=frys&queries=milk,eggs&limit=5] — trigger a run (CRON_SECRET bearer or admin session).
 // (Vercel cron only sends GET, so the nightly job uses this; it defaults to a
 // small staples subset to stay under serverless timeouts. Use POST for full runs.)
 const CRON_STAPLES = ["milk", "eggs", "bread", "chicken", "banana", "basmati", "sugar", "coffee"];
@@ -52,6 +69,8 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     if (sp.get("run") === "1") {
+      const denied = await authorizeRun(req);
+      if (denied) return denied;
       const retailers = (sp.get("retailers")?.split(",") ?? ["frys"]).filter((r) =>
         (ALL_RETAILERS as string[]).includes(r)
       ) as RetailerId[];

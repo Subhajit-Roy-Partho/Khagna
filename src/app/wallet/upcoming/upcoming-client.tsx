@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { CalendarPlus, ChevronLeft, ListChecks } from "lucide-react";
+import { CalendarPlus, ChevronLeft, CircleDollarSign, ListChecks } from "lucide-react";
 import type { Deadline } from "@/lib/deadlines";
 import type { WalletCard } from "@/lib/wallet-types";
 import Rule524Card from "@/components/wallet/Rule524Card";
@@ -102,9 +102,14 @@ function UpcomingView({ email }: { email: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Header>
+        <div className="flex flex-wrap gap-2">
+        <Link href="/wallet/fee-review" className="btn btn-secondary">
+          <CircleDollarSign size={16} aria-hidden /> Fee review
+        </Link>
         <button type="button" className="btn btn-secondary" onClick={() => void addToCalendar()} disabled={busy || future === 0} data-testid="add-to-calendar">
           <CalendarPlus size={16} aria-hidden /> {busy ? "Preparing…" : "Add to calendar"}
         </button>
+        </div>
       </Header>
       <NoticeBar notice={notice} onClose={clear} />
 

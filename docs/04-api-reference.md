@@ -82,7 +82,7 @@ Multipart `file` → aggressively compressed Cloudinary URL (`q_auto:low, f_auto
     -H 'Content-Type: application/json' \
     -d '{"retailers":["frys"],"queries":["milk","eggs"],"limit":5}'
   ```
-- `GET /api/crawl?run=1[&retailers=frys&queries=milk,eggs&limit=5]` → trigger a run
+- `GET /api/crawl?run=1[&retailers=frys&queries=milk,eggs&limit=5]` → trigger a run (needs `Authorization: Bearer $CRON_SECRET` or an admin session)
   via GET (what Vercel cron uses; defaults to 8 staples to fit serverless timeouts).
 - `GET` (no params) → `{ runs (50 latest), coverage }` where coverage lists Tempe/Mesa/Chandler
   stores with scraped-price counts + last scrape time.

@@ -28,6 +28,7 @@ Environment Variables** (exact lowercase names; the code reads these first):
 | `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` *(optional)* | GitHub OAuth sign-in |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` *(optional)* | Google OAuth sign-in |
 | `NEXTAUTH_SECRET` *(required if any OAuth is used)* | NextAuth session encryption (`openssl rand -base64 32`) |
+| `CRON_SECRET` *(required for the weekly crawl)* | Vercel cron sends it as `Authorization: Bearer …` to `GET /api/crawl?run=1` (`openssl rand -hex 32`); without it only an admin can run that path |
 
 `NEXT_PUBLIC_GA_ID` is not needed — the GA tag ID is constants in `layout.tsx`.
 

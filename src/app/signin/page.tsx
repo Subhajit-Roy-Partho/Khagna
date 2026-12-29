@@ -4,6 +4,7 @@ import { getProviders, signIn } from "next-auth/react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Globe, LogIn } from "lucide-react";
+import { safeCallbackPath } from "@/lib/safe-redirect";
 
 const AUTH_ERROR_HELP: Record<string, string> = {
   Configuration:
@@ -16,12 +17,7 @@ const AUTH_ERROR_HELP: Record<string, string> = {
 
 /** Where to go after signing in: a same-site path from ?callbackUrl=, else the wallet. */
 function landingPath(): string {
-  try {
-    const raw = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
-    // same-site relative paths only ("//evil.com" and "/\\evil.com" are not)
-    if (/^\/(?![/\\])/.test(raw) && !raw.startsWith("/signin")) return raw;
-  } catch {}
-  return "/wallet";
+  return safeCallbackPath(new URLSearchParams(window.location.search).get("callbackUrl"));
 }
 
 export default function SignInPage() {
