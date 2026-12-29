@@ -4,7 +4,6 @@ import Link from "next/link";
 import { AlertTriangle, Check, ExternalLink, FileUp, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/card-match";
 import { analyzeCsv, toTransactions, type CsvFormat, type CsvMapping } from "@/lib/txn-csv";
-import type { RowIssue } from "@/lib/txn-types";
 import AmountField, { parseAmountInput, type AmountKind } from "@/components/transactions/AmountField";
 import SkippedRows from "@/components/transactions/SkippedRows";
 import type { Txn } from "@/lib/wallet-types";
@@ -457,7 +456,7 @@ function ImportFlow({ cardId, onDone, onClose }: { cardId: number; onDone: (msg:
             {converted.skipped > 0 && `, ${converted.skipped} rows skipped (bad date or amount)`}.
             {progress && <span className="ml-2 text-ink-mute">{progress}</span>}
           </p>
-          <SkippedRows issues={converted.issues as RowIssue[]} skipped={converted.skipped} />
+          <SkippedRows issues={converted.issues} skipped={converted.skipped} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={busy || converted.transactions.length === 0} onClick={confirm}>
               {busy ? "Importing..." : `Import ${converted.transactions.length} transactions`}

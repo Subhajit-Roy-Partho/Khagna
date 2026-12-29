@@ -95,7 +95,9 @@ export default function AddCardSheet({
   }
   const bonusTarget = numOrNull(bonus.target);
   const bonusErr = bonusTarget !== null && (Number.isNaN(bonusTarget) || bonusTarget < 0) ? "Enter $0 or more, or leave empty." : "";
-  const canSave = !bonusErr && Object.keys(cardErrors).length === 0 && Object.keys(customErrors).length === 0 && !saving;
+  // the first reason Save is blocked, shown next to the disabled button (empty fields are not shown as field errors)
+  const saveBlocker = bonusErr || customErrors.name || customErrors.bank || customErrors.fee || customErrors.benefits || Object.values(cardErrors)[0] || "";
+  const canSave = !saveBlocker && !saving;
 
   function choose(p: Picked) {
     setPicked(p);
@@ -155,13 +157,18 @@ export default function AddCardSheet({
   let footer: React.ReactNode = null;
   if (step === "details") {
     footer = (
-      <div className="flex gap-2 sm:justify-between">
-        <button type="button" className="btn btn-secondary" onClick={() => setStep("pick")} disabled={saving}>
-          <ArrowLeft size={15} aria-hidden /> Back
-        </button>
-        <button type="button" className="btn btn-primary flex-1 sm:flex-none" onClick={save} disabled={!canSave}>
-          {saving ? "Saving…" : "Save card"}
-        </button>
+      <div className="space-y-2">
+        {!canSave && !saving && (
+          <p id="add-card-save-why" className="text-right text-xs font-medium text-red-700" aria-live="polite">{saveBlocker || "Fill in the card details to save."}</p>
+        )}
+        <div className="flex gap-2 sm:justify-between">
+          <button type="button" className="btn btn-secondary" onClick={() => setStep("pick")} disabled={saving}>
+            <ArrowLeft size={15} aria-hidden /> Back
+          </button>
+          <button type="button" className="btn btn-primary flex-1 sm:flex-none" onClick={save} disabled={!canSave} aria-describedby={!canSave ? "add-card-save-why" : undefined}>
+            {saving ? "Saving…" : "Save card"}
+          </button>
+        </div>
       </div>
     );
   } else if (step === "choices") {

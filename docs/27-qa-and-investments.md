@@ -22,11 +22,13 @@ Status: **fixed** = changed on `feature/qa-investments`; **open** = not done.
 | 13 | Unsafe `javascript:` links could be saved on a card | fixed |
 | 14 | Anonymous visitors could read the price-correction log | fixed |
 | 15 | Yearly category picks were labelled as a quarter; category "other" was overwritten | fixed |
-| 16 | Unreadable import rows were counted but not shown; editing an amount could silently flip charge/refund | see the last fix round |
+| 16 | Unreadable import rows were counted but not shown; editing an amount could silently flip charge/refund | fixed: skipped rows are listed with the reason (OFX, QIF and JSON show the transaction number, not the line); amounts are entered as Purchase or Refund with a positive number |
 | 17 | No rate limit or e-mail verification on sign-up | open: belongs at the hosting layer or needs a mail provider |
 | 18 | Any signed-in user can add stores and overwrite hand-entered prices | open: this is how the app is designed to be used; admins can now delete |
 | 19 | Comment author names are visible to signed-out visitors | open |
 | 20 | Two plain CSV imports split across requests can merge identical rows | open |
+| 21 | No way to add a transaction from the all-transactions page | fixed |
+| 22 | Add-card Save was greyed out with no reason given | fixed |
 
 ## Added
 

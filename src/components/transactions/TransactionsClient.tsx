@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { AlertTriangle, BarChart3, CheckSquare, ChevronLeft, Download, FileUp, RefreshCw, Scale, Tag } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckSquare, ChevronLeft, Download, FileUp, Plus, RefreshCw, Scale, Tag } from "lucide-react";
 import SignInPrompt from "@/components/wallet/SignInPrompt";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { NoticeBar, useNotice } from "@/components/wallet/Notice";
@@ -14,6 +14,7 @@ import BulkBar, { type BulkAction } from "./BulkBar";
 import LabelsSheet, { fetchLabels } from "./LabelsSheet";
 import RulesSheet from "./RulesSheet";
 import UploadSheet from "./UploadSheet";
+import AddTransactionSheet from "./AddTransactionSheet";
 import { useWalletCards } from "./use-wallet-cards";
 import { EMPTY_FILTERS, RANGES, filterParams, money, rangeDates } from "./format";
 import type { Filters, LabelInfo, TxRow } from "./types";
@@ -85,7 +86,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
   const { notice, show, clear } = useNotice();
 
   const [editing, setEditing] = useState<TxRow | null>(null);
-  const [sheet, setSheet] = useState<"" | "upload" | "labels" | "rules">("");
+  const [sheet, setSheet] = useState<"" | "upload" | "add" | "labels" | "rules">("");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -188,7 +189,8 @@ function TransactionsView({ initial }: { initial: Initial }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Head>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => setSheet("upload")}><FileUp size={16} aria-hidden /> Upload</button>
+          <button type="button" className="btn btn-primary" onClick={() => setSheet("add")}><Plus size={16} aria-hidden /> Add transaction</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setSheet("upload")}><FileUp size={16} aria-hidden /> Upload</button>
           <Link href="/wallet/analysis" className="btn btn-secondary"><BarChart3 size={16} aria-hidden /> Analysis</Link>
         </div>
       </Head>
@@ -272,6 +274,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
           onDelete={(row) => { setDelErr(""); setConfirm({ ids: [row.id], one: row }); }}
         />
       )}
+      {sheet === "add" && <AddTransactionSheet cards={cards} onClose={() => setSheet("")} onDone={(msg) => { setSheet(""); show("ok", msg); refresh(); }} />}
       {sheet === "upload" && <UploadSheet cards={cards} onClose={() => setSheet("")} onDone={(msg) => { setSheet(""); show("ok", msg); void refreshLabels(); refresh(); }} />}
       {sheet === "labels" && <LabelsSheet labels={labels} onClose={() => setSheet("")} onChanged={() => { void refreshLabels(); setReload((n) => n + 1); }} />}
       {sheet === "rules" && <RulesSheet labels={labels} onClose={() => setSheet("")} onChanged={(msg) => { void refreshLabels(); setReload((n) => n + 1); if (msg) show("ok", msg); }} />}
