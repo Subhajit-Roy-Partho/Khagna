@@ -208,6 +208,93 @@ export const CYCLES_SCHEMA: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_uca_user ON user_cycle_activations(user_email)",
 ];
 
+// ---------- Card statements, bank accounts and their statements / transactions (docs/27) ----------
+export const ACCOUNTS_SCHEMA: string[] = [
+  `CREATE TABLE IF NOT EXISTS card_statements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    user_card_id INTEGER NOT NULL,
+    period_start TEXT DEFAULT '',
+    period_end TEXT NOT NULL,
+    due_date TEXT DEFAULT '',
+    statement_balance REAL,
+    minimum_payment REAL,
+    previous_balance REAL,
+    payments_credits REAL,
+    purchases REAL,
+    fees REAL,
+    interest REAL,
+    credit_limit REAL,
+    available_credit REAL,
+    purchase_apr REAL,
+    cash_apr REAL,
+    rewards_earned REAL,
+    rewards_balance REAL,
+    source TEXT DEFAULT 'manual',
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_card_id, period_end)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_card_stmt_user ON card_statements(user_email)",
+  `CREATE TABLE IF NOT EXISTS bank_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    bank TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT DEFAULT 'checking',
+    last4 TEXT DEFAULT '',
+    holder_type TEXT DEFAULT 'primary',
+    apy REAL,
+    balance REAL,
+    balance_as_of TEXT DEFAULT '',
+    monthly_fee REAL,
+    min_balance REAL,
+    status TEXT DEFAULT 'active',
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_bank_acct_user ON bank_accounts(user_email)",
+  `CREATE TABLE IF NOT EXISTS account_statements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    account_id INTEGER NOT NULL,
+    period_start TEXT DEFAULT '',
+    period_end TEXT NOT NULL,
+    opening_balance REAL,
+    closing_balance REAL,
+    deposits REAL,
+    withdrawals REAL,
+    fees REAL,
+    interest_earned REAL,
+    apy REAL,
+    source TEXT DEFAULT 'manual',
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(account_id, period_end)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_acct_stmt_user ON account_statements(user_email)",
+  `CREATE TABLE IF NOT EXISTS account_transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_email TEXT NOT NULL,
+    account_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount REAL NOT NULL,
+    category TEXT DEFAULT 'other',
+    kind TEXT DEFAULT 'other',
+    balance_after REAL,
+    dedupe_key TEXT NOT NULL,
+    source TEXT DEFAULT 'manual',
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(account_id, dedupe_key)
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_acct_txn_acct ON account_transactions(account_id, date)",
+  "CREATE INDEX IF NOT EXISTS idx_acct_txn_user ON account_transactions(user_email)",
+];
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS stores (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -332,6 +419,7 @@ CREATE TABLE IF NOT EXISTS user_cards (
   due_day INTEGER,
   balance REAL,
   balance_as_of TEXT DEFAULT '',
+  apr REAL,
   status TEXT DEFAULT 'active',
   notes TEXT DEFAULT '',
   created_at TEXT DEFAULT (datetime('now')),
@@ -440,6 +528,7 @@ ${EXTRAS_SCHEMA.join(";\n")};
 ${AGENT_SCHEMA.join(";\n")};
 ${TXN_SCHEMA.join(";\n")};
 ${CYCLES_SCHEMA.join(";\n")};
+${ACCOUNTS_SCHEMA.join(";\n")};
 `;
 
 // Schema + migrations are idempotent but cost ~15 round-trips to Turso. Run them
@@ -515,6 +604,7 @@ export async function migrate() {
     ["bonus_text", "TEXT DEFAULT ''"], ["bonus_reward", "TEXT DEFAULT ''"], ["bonus_target_spend", "REAL"],
     ["bonus_deadline", "TEXT DEFAULT ''"], ["bonus_spent", "REAL"], ["bonus_done", "INTEGER DEFAULT 0"], ["bonus_skipped", "INTEGER DEFAULT 0"],
     ["bonus_deadline_assumed", "INTEGER DEFAULT 0"],
+    ["apr", "REAL"],
   ] as const) {
     if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
   }
@@ -554,6 +644,7 @@ export async function migrate() {
   }
   await db.batch([...TXN_SCHEMA, "CREATE INDEX IF NOT EXISTS idx_txn_user_review ON card_transactions(user_email, reviewed, category)"], "write");
   await db.batch(CYCLES_SCHEMA, "write");
+  await db.batch(ACCOUNTS_SCHEMA, "write");
   return true;
 }
 

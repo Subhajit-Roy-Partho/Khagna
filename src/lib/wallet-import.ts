@@ -162,9 +162,9 @@ export function parseWalletFile(text: string, format: "yaml" | "json" | "auto" =
 const TOP_KEYS = new Set(["khagna_wallet", "cards", "exported_at", "generated_by", "generated_at", "note", "notes", "source", "description"]);
 const CARD_KEYS = new Set([
   "card", "custom", "holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit",
-  "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", "choices", "benefits", "offers", "signup_bonus",
+  "statement_day", "due_day", "balance", "balance_as_of", "apr", "status", "notes", "choices", "benefits", "offers", "signup_bonus",
 ]);
-const CARD_SCALARS = ["holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes"];
+const CARD_SCALARS = ["holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "apr", "status", "notes"];
 const REF_KEYS = new Set(["bank", "name"]);
 const CUSTOM_KEYS = new Set(["name", "bank", "annual_fee", "benefits"]);
 const OFFER_KEYS = new Set(["title", "kind", "amount", "cadence", "expires_on", "merchant", "activation_required", "activated", "activated_on", "used", "used_on", "notes", "share", "source"]);
@@ -470,7 +470,7 @@ function bonusToFields(raw: unknown, path: string, m: Msgs): Obj {
 }
 
 // ------------------------------------------------------------------ item parsers
-const CARD_NUM_FIELDS = ["annual_fee_override", "credit_limit", "balance", "fee_month", "statement_day", "due_day"];
+const CARD_NUM_FIELDS = ["annual_fee_override", "credit_limit", "balance", "fee_month", "statement_day", "due_day", "apr"];
 
 /** Validate one offer object. Returns the full or provided-only field set; throws ValidationError. */
 function parseOfferObj(raw: Obj, partial: boolean, m: Msgs, path: string): Record<string, string | number> {
@@ -1034,7 +1034,7 @@ export type ApplyResult = {
   community: { submitted: number; failed: number };
 };
 
-const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed"];
+const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "apr", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed"];
 const OFFER_COLS = ["title", "kind", "amount", "cadence", "expires_on", "used", "used_on", "notes", "merchant", "activation_required", "activated", "activated_on", "share"];
 const OFFER_INSERT_COLS = [...OFFER_COLS, "source"];
 const OFFER_DEFAULTS: Record<string, string | number> = { source: "import", kind: "credit", amount: 0, cadence: "once", expires_on: "", used: 0, used_on: "", notes: "", merchant: "", activation_required: 0, activated: 0, activated_on: "", share: 0 };
@@ -1269,7 +1269,7 @@ export async function buildWalletExportDoc(email: string): Promise<Record<string
     Object.assign(entry, pruneEmpty({
       holder_type: c.holder_type, primary_holder: c.primary_holder, nickname: c.nickname, last4: c.last4, annual_fee_override: c.annual_fee_override,
       fee_month: c.fee_month, opened_on: c.opened_on, credit_limit: c.credit_limit, statement_day: c.statement_day, due_day: c.due_day,
-      balance: c.balance, balance_as_of: c.balance_as_of, status: c.status, notes: c.notes,
+      balance: c.balance, balance_as_of: c.balance_as_of, apr: c.apr, status: c.status, notes: c.notes,
     }));
     const bonus = pruneEmpty({
       text: c.bonus_text, reward: c.bonus_reward, target_spend: c.bonus_target_spend, deadline: c.bonus_deadline_assumed ? "" : c.bonus_deadline, spent: c.bonus_spent,

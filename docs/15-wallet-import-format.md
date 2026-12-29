@@ -57,7 +57,7 @@ Exactly one of `card` or `custom`:
 Card fields (all optional, same rules as `POST /api/wallet`, see `docs/08-wallet-api.md`):
 `holder_type` (`primary` `authorized_user` `joint_holder` `additional_card` `employee`), `primary_holder`,
 `nickname`, `last4`, `annual_fee_override` (0-5000, `null` = catalog fee), `fee_month` (1-12),
-`opened_on`, `credit_limit`, `statement_day`, `due_day`, `balance`, `balance_as_of`,
+`opened_on`, `credit_limit`, `statement_day`, `due_day`, `balance`, `balance_as_of`, `apr`,
 `status` (`active` `closed` `frozen`), `notes` (max 1000). Dates are `YYYY-MM-DD` and must be real
 calendar dates. Numbers may be written `"$1,500"`.
 

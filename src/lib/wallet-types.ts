@@ -33,6 +33,7 @@ export type UserCard = {
   due_day: number | null; // 1-31
   balance: number | null;
   balance_as_of: string;
+  apr: number | null; // purchase APR, percent
   status: CardStatus;
   notes: string;
   /** the holder's own sign-up bonus tracking (all optional) */

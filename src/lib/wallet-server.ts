@@ -33,6 +33,7 @@ function toUserCard(r: Row): UserCard {
     due_day: n(r.due_day),
     balance: n(r.balance),
     balance_as_of: String(r.balance_as_of ?? ""),
+    apr: n(r.apr),
     status: (String(r.status || "active") as UserCard["status"]),
     notes: String(r.notes ?? ""),
     bonus_text: String(r.bonus_text ?? ""),

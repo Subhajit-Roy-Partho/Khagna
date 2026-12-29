@@ -57,6 +57,13 @@ Proposals wait 14 days, then expire. Up to 100 proposals can wait per person.
 | `POST /api/wallet/[id]/transactions` | `wallet:write` | `{transactions:[{posted_on,merchant,amount,...}]}` (max 1000) |
 | `DELETE /api/wallet/[id]/transactions?txn_id=` or `?all=1` | `wallet:write` | always queued |
 | `POST /api/wallet/import` | `wallet:write` | `{content, mode:"preview"\|"apply", on_conflict?}`; **`preview` is the dry run: it never writes and always runs directly, even in propose mode**; `apply` follows the mode |
+| `GET /api/wallet/[id]/statements` | `wallet:read` | card statement history (docs/27) |
+| `GET /api/wallet/accounts`, `/accounts/[id]`, `/accounts/[id]/statements`, `/accounts/[id]/transactions` | `wallet:read` | bank accounts (docs/27) |
+| `POST /api/wallet/[id]/statements` | `wallet:write` | insert or update by `period_end` |
+| `POST /api/wallet/accounts`, `PATCH /api/wallet/accounts/[id]` | `wallet:write` | last four digits only |
+| `POST /api/wallet/accounts/[id]/statements` | `wallet:write` | insert or update by `period_end` |
+| `POST /api/wallet/accounts/[id]/transactions` | `wallet:write` | max 500; in propose mode the body limit is 50 KB, so send smaller chunks |
+| `DELETE` on `.../statements?statement_id=`, `/accounts/[id]`, `.../transactions?txn_id=` or `?all=1` | `wallet:write` | always queued |
 | `PUT /api/extras/[id]/state` | `wallet:write` | `{activated?, hidden?}` |
 | `POST /api/suggestions` | `suggest` | see section 6 |
 | `POST /api/extras` | `suggest` | share an extra benefit (stored unverified; needs `expires_on`) |

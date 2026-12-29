@@ -17,13 +17,14 @@ export type CardForm = {
   due_day: string;
   balance: string;
   balance_as_of: string;
+  apr: string;
   status: CardStatus;
   notes: string;
 };
 
 export const EMPTY_CARD_FORM: CardForm = {
   nickname: "", last4: "", holder_type: "primary", primary_holder: "", fee_override: "", fee_month: "",
-  opened_on: "", credit_limit: "", statement_day: "", due_day: "", balance: "", balance_as_of: "", status: "active", notes: "",
+  opened_on: "", credit_limit: "", statement_day: "", due_day: "", balance: "", balance_as_of: "", apr: "", status: "active", notes: "",
 };
 
 const s = (n: number | null) => (n === null || n === undefined ? "" : String(n));
@@ -33,7 +34,7 @@ export function cardToForm(c: UserCard): CardForm {
     nickname: c.nickname, last4: c.last4, holder_type: c.holder_type, primary_holder: c.primary_holder,
     fee_override: s(c.annual_fee_override), fee_month: s(c.fee_month), opened_on: c.opened_on,
     credit_limit: s(c.credit_limit), statement_day: s(c.statement_day), due_day: s(c.due_day),
-    balance: s(c.balance), balance_as_of: c.balance_as_of, status: c.status, notes: c.notes,
+    balance: s(c.balance), balance_as_of: c.balance_as_of, apr: s(c.apr), status: c.status, notes: c.notes,
   };
 }
 
@@ -59,6 +60,8 @@ export function validateCardForm(f: CardForm): Record<string, string> {
   if (lim !== null && (Number.isNaN(lim) || lim < 0)) e.credit_limit = "Enter a limit of $0 or more.";
   const bal = numOrNull(f.balance);
   if (bal !== null && Number.isNaN(bal)) e.balance = "Enter a number.";
+  const apr = numOrNull(f.apr);
+  if (apr !== null && (Number.isNaN(apr) || apr < 0 || apr > 100)) e.apr = "Enter an APR from 0 to 100.";
   if (!isDay(f.statement_day)) e.statement_day = "Day of month, 1 to 31.";
   if (!isDay(f.due_day)) e.due_day = "Day of month, 1 to 31.";
   if (f.holder_type !== "primary" && f.primary_holder.length > 80) e.primary_holder = "Keep it under 80 characters.";
@@ -84,7 +87,7 @@ export function formToPayload(f: CardForm, mode: "create" | "edit"): Record<stri
   };
   const nums: [string, string][] = [
     ["annual_fee_override", f.fee_override], ["fee_month", f.fee_month], ["credit_limit", f.credit_limit],
-    ["statement_day", f.statement_day], ["due_day", f.due_day], ["balance", f.balance],
+    ["statement_day", f.statement_day], ["due_day", f.due_day], ["balance", f.balance], ["apr", f.apr],
   ];
   for (const [k, v] of nums) {
     const n = numOrNull(v);
@@ -210,6 +213,9 @@ export default function CardDetailsForm({
             placeholder="$"
             autoComplete="off"
           />
+        </Field>
+        <Field label="Purchase APR (%)" error={errors.apr}>
+          <input className="input tnum" inputMode="decimal" value={form.apr} onChange={(e) => set("apr", e.target.value)} placeholder="%" autoComplete="off" />
         </Field>
         <Field label="Statement day" error={errors.statement_day} hint="Day of month">
           <input className="input tnum" inputMode="numeric" value={form.statement_day} onChange={(e) => set("statement_day", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="1-31" autoComplete="off" />

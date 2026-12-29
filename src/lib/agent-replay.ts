@@ -47,6 +47,9 @@ async function cardName(email: string, userCardId: string): Promise<string> {
   }
 }
 
+const statementSummary = (b: Body) =>
+  `statement closing ${clip(b.period_end, 10) || "?"}: ${keysOf(b, ["period_end"]) || "(nothing)"}`;
+
 const keysOf = (b: Body, skip: string[] = []) =>
   Object.keys(b)
     .filter((k) => !skip.includes(k))
@@ -75,6 +78,26 @@ export const REPLAY_TABLE: ReplayEntry[] = [
     async ({ email, params, body }) => `Update ${await cardName(email, params.id)}: ${keysOf(body) || "(nothing)"}`),
   r("DELETE", "/api/wallet/[id]", "wallet:write", () => import("@/app/api/wallet/[id]/route"),
     async ({ email, params }) => `DELETE ${await cardName(email, params.id)} from your wallet (with its benefits, offers and transactions)`),
+  // ---- card statements and bank accounts (docs/27)
+  r("POST", "/api/wallet/[id]/statements", "wallet:write", () => import("@/app/api/wallet/[id]/statements/route"),
+    async ({ email, params, body }) => `Save on ${await cardName(email, params.id)} the ${statementSummary(body)}`),
+  r("DELETE", "/api/wallet/[id]/statements", "wallet:write", () => import("@/app/api/wallet/[id]/statements/route"),
+    async ({ email, params, query }) => `DELETE statement #${clip(query.get("statement_id"), 12)} of ${await cardName(email, params.id)}`),
+  r("POST", "/api/wallet/accounts", "wallet:write", () => import("@/app/api/wallet/accounts/route"),
+    ({ body }) => `Add bank account '${clip(body.name, 60)}' at ${clip(body.bank, 40)}`),
+  r("PATCH", "/api/wallet/accounts/[id]", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/route"),
+    ({ params, body }) => `Edit bank account #${clip(params.id, 12)}: ${keysOf(body) || "(nothing)"}`),
+  r("DELETE", "/api/wallet/accounts/[id]", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/route"),
+    ({ params }) => `DELETE bank account #${clip(params.id, 12)} (with its statements and transactions)`),
+  r("POST", "/api/wallet/accounts/[id]/statements", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/statements/route"),
+    ({ params, body }) => `Save on bank account #${clip(params.id, 12)} the ${statementSummary(body)}`),
+  r("DELETE", "/api/wallet/accounts/[id]/statements", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/statements/route"),
+    ({ params, query }) => `DELETE statement #${clip(query.get("statement_id"), 12)} of bank account #${clip(params.id, 12)}`),
+  r("POST", "/api/wallet/accounts/[id]/transactions", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/transactions/route"),
+    ({ params, body }) => `Add ${Array.isArray(body.transactions) ? body.transactions.length : 0} transaction(s) to bank account #${clip(params.id, 12)}`),
+  r("DELETE", "/api/wallet/accounts/[id]/transactions", "wallet:write", () => import("@/app/api/wallet/accounts/[id]/transactions/route"),
+    ({ params, query }) =>
+      query.get("all") === "1" ? `DELETE ALL transactions of bank account #${clip(params.id, 12)}` : `DELETE transaction #${clip(query.get("txn_id"), 12)} of bank account #${clip(params.id, 12)}`),
   r("POST", "/api/wallet/[id]/benefits", "wallet:write", () => import("@/app/api/wallet/[id]/benefits/route"),
     async ({ email, params, body }) => `Add custom benefit (${clip(body.reward_rate, 8)}% ${clip(body.category, 20)}: ${clip(body.description, 50)}) to ${await cardName(email, params.id)}`),
   r("DELETE", "/api/wallet/[id]/benefits", "wallet:write", () => import("@/app/api/wallet/[id]/benefits/route"),

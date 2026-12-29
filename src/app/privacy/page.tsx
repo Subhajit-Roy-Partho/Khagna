@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         <h2 className="section-title">What is stored</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           <li>Your account (name, email, a password hash or the social sign-in you used).</li>
-          <li>Your wallet: the cards you add, the <strong>last four digits only</strong>, balances, due dates, notes, sign-up bonus tracking, offers and transactions you enter or import.</li>
+          <li>Your wallet: the cards you add, the <strong>last four digits only</strong>, balances, due dates, notes, sign-up bonus tracking, offers, transactions and card statements you enter or import. Bank accounts you add, with their balances, statements and transactions (last four digits only).</li>
           <li>Please never type a full card number, CVV or PIN anywhere. The app rejects obvious card numbers in card fields, but it cannot guarantee it everywhere.</li>
         </ul>
       </section>

@@ -7,6 +7,7 @@ import { buildWalletExportDoc, dumpWalletYaml } from "@/lib/wallet-import";
 import { listLabels } from "@/lib/txn-labels-store";
 import { listRules } from "@/lib/txn-rules-store";
 import { MAX_TXNS_PER_USER } from "@/lib/txn-store";
+import { exportAccountData } from "@/lib/accounts-store";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,9 @@ export async function GET(req: NextRequest) {
     const cards = await listWalletCards(email);
     const stamp = new Date().toISOString().slice(0, 10);
     if (req.nextUrl.searchParams.get("format") === "csv") {
-      const head = ["name", "bank", "nickname", "last4", "holder_type", "primary_holder", "annual_fee_effective", "status", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "notes"];
+      const head = ["name", "bank", "nickname", "last4", "holder_type", "primary_holder", "annual_fee_effective", "status", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "apr", "notes"];
       const lines = [head.join(",")].concat(
-        cards.map((c) => [c.display_name, c.bank, c.nickname, c.last4, c.holder_type, c.primary_holder, c.effective_fee, c.status, c.opened_on, c.credit_limit, c.statement_day, c.due_day, c.balance, c.balance_as_of, c.notes].map(csvCell).join(","))
+        cards.map((c) => [c.display_name, c.bank, c.nickname, c.last4, c.holder_type, c.primary_holder, c.effective_fee, c.status, c.opened_on, c.credit_limit, c.statement_day, c.due_day, c.balance, c.balance_as_of, c.apr, c.notes].map(csvCell).join(","))
       );
       return new Response(lines.join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="khagna-wallet-${stamp}.csv"` } });
     }
@@ -52,7 +53,8 @@ export async function GET(req: NextRequest) {
     const txns = txnRows.map((t) => ({ ...t, labels: byTxn.get(Number(t.id)) ?? [] }));
     const labels = await listLabels(email);
     const rules = await listRules(email);
-    return new Response(JSON.stringify({ exported_at: new Date().toISOString(), cards, offers, transactions: txns, labels, rules }, null, 2), {
+    const accountData = await exportAccountData(email);
+    return new Response(JSON.stringify({ exported_at: new Date().toISOString(), cards, offers, transactions: txns, labels, rules, ...accountData }, null, 2), {
       headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="khagna-wallet-${stamp}.json"` },
     });
   } catch (e) {

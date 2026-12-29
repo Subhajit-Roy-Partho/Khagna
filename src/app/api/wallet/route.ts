@@ -96,6 +96,10 @@ export async function DELETE(req: NextRequest) {
         { sql: "DELETE FROM txn_labels WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM txn_rules WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM card_transactions WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM card_statements WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM account_transactions WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM account_statements WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM bank_accounts WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM user_cards WHERE user_email=?", args: [email] },
       ],
       "write"

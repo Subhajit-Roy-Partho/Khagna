@@ -47,8 +47,8 @@ Scopes → what they allow:
 
 | Scope | Allowed (Bearer token) |
 |---|---|
-| `wallet:read` | GET `/api/wallet`, `/api/wallet/[id]`, `/api/wallet/insights`, `/api/wallet/export`, `/api/wallet/deadlines`, `/api/extras?mine=1` |
-| `wallet:write` | POST/PATCH/PUT on `/api/wallet*` (cards, benefits/choices, offers, transactions, sign-up bonus fields, `/api/wallet/import` with `dry_run`), `PUT /api/extras/[id]/state`. DELETE only as proposal. |
+| `wallet:read` | GET `/api/wallet`, `/api/wallet/[id]`, `/api/wallet/insights`, `/api/wallet/export`, `/api/wallet/deadlines`, `/api/wallet/[id]/statements`, `/api/wallet/accounts*` (docs/27), `/api/extras?mine=1` |
+| `wallet:write` | POST/PATCH/PUT on `/api/wallet*` (cards, benefits/choices, offers, transactions, sign-up bonus fields, card statements, bank accounts with their statements and transactions (docs/27), `/api/wallet/import` with `dry_run`), `PUT /api/extras/[id]/state`. DELETE only as proposal. |
 | `suggest` | `POST /api/suggestions`, `POST /api/extras` (unverified extra benefit), `POST /api/offers/community` (community offer report) |
 
 Nothing else accepts a Bearer token: every route stays session-only unless it opts in.

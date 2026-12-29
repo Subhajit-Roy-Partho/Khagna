@@ -101,6 +101,7 @@ export function parseUserCardFields(b: Record<string, unknown>, partial: boolean
   take("due_day", () => nullableInt(b.due_day, "Due day", 1, 31));
   take("balance", () => nullableNum(b.balance, "Balance", -100_000_000, 100_000_000));
   take("balance_as_of", () => dateStr(b.balance_as_of, "Balance date"));
+  take("apr", () => nullableNum(b.apr, "Purchase APR", 0, 100));
   take("status", () => oneOf(b.status ?? "active", STATUSES, "Status"));
   take("notes", () => noCardNumber(str(b.notes, 1000), "Notes"));
   take("bonus_text", () => noCardNumber(str(b.bonus_text, 160), "Bonus"));

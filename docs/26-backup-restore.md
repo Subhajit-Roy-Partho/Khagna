@@ -11,13 +11,15 @@ Code: `src/lib/backup/bundle.ts` (format, validation, encryption; pure), `src/li
 
 | Part | Source | Restored by |
 |---|---|---|
-| `wallet` | `GET /api/wallet/export?format=json`: cards, offers, transactions (with label names), labels, rules | kept as the complete readable record; transactions are restored from it (see below) |
+| `wallet` | `GET /api/wallet/export?format=json`: cards, offers, transactions (with label names), labels, rules, card statements, bank accounts with statements and transactions (docs/27) | kept as the complete readable record; transactions are restored from it (see below) |
 | `wallet_yaml` | `GET /api/wallet/export?format=yaml`: the wallet in the import format (`docs/15`) | `POST /api/wallet/import` (cards, offers, sign-up bonuses, picks, custom benefits) |
 | `device_docs` | documents of the "on this device" store (`docs/25`, IndexedDB) | `importDocs()`: new ids are added, ids already on the device are kept |
 | `ai` | AI provider, model and endpoint | written to the AI settings; the key is not part of it |
 
 **Never in a backup:** the AI API key (no function in `bundle.ts` takes one; extra fields are dropped), passwords,
 sessions, agent tokens, Google tokens, original images of statements (the device store keeps extracted data only).
+
+Card statements and bank accounts are restored from `wallet` by `restore-accounts.ts` (add only, safe to repeat; docs/27).
 
 **Not restored automatically (v1):** transaction rules and unused labels (they are saved in the file and readable, but there
 is no bulk-restore route; labels come back with the transactions that carry them), the per-transaction "excluded" and

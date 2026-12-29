@@ -24,6 +24,7 @@ Welcome to the Khagna docs. Start here, then go deeper as needed.
 | [18 — Sign-up bonuses](18-signup-bonuses.md) | Catalog bonuses, tracking, progress |
 | [21 — Agent access](21-agent-access.md) | Scoped tokens, approval queue, replay, rate limit, threat model |
 | [22 — Agent guide](22-agent-guide.md) | Copy-paste guide for an AI assistant or script (auth, routes, suggestions) |
+| [27 — Accounts and statements](27-accounts-and-statements.md) | Card statement history, bank accounts, their routes and JSON contract |
 
 **Fastest paths:**
 - *Just want to run it?* → README.md, then `06-deployment.md`.
