@@ -29,7 +29,11 @@ export const MIN_PASSPHRASE = 8;
 const MAX_DOC_TXNS = 2000;
 const MAX_DOC_OFFERS = 500;
 const MAX_DOC_NOTES = 200;
-const LIMITS = { cards: 200, offers: 10_000, transactions: 50_000, labels: 2_000, rules: 2_000 } as const;
+const LIMITS = {
+  cards: 200, offers: 10_000, transactions: 50_000, labels: 2_000, rules: 2_000,
+  // docs/27 (absent in older backups: they load as empty lists)
+  card_statements: 60_000, accounts: 50, account_statements: 30_000, account_transactions: 50_000,
+} as const;
 
 type Rec = Record<string, unknown>;
 export type WalletExport = {
@@ -39,6 +43,10 @@ export type WalletExport = {
   transactions: Rec[];
   labels: Rec[];
   rules: Rec[];
+  card_statements: Rec[];
+  accounts: Rec[];
+  account_statements: Rec[];
+  account_transactions: Rec[];
 };
 export type AiPublic = { provider: string; model: string; baseUrl: string };
 export type BackupBundle = {
@@ -69,6 +77,10 @@ export type BundleSummary = {
   transactions: number;
   labels: number;
   rules: number;
+  card_statements: number;
+  accounts: number;
+  account_statements: number;
+  account_transactions: number;
   device_docs: number;
   device_doc_transactions: number;
   has_ai: boolean;
@@ -151,7 +163,7 @@ function cleanDoc(raw: unknown, i: number): VaultDoc {
 function cleanWallet(raw: unknown): WalletExport | null {
   if (raw === null || raw === undefined) return null;
   if (!isRec(raw)) return fail("The wallet part of the backup is not an object.");
-  const out: WalletExport = { exported_at: str(raw.exported_at, 40), cards: [], offers: [], transactions: [], labels: [], rules: [] };
+  const out: WalletExport = { exported_at: str(raw.exported_at, 40), cards: [], offers: [], transactions: [], labels: [], rules: [], card_statements: [], accounts: [], account_statements: [], account_transactions: [] };
   for (const k of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
     const v = raw[k];
     if (v === undefined || v === null) continue;
@@ -228,6 +240,10 @@ export function summarize(b: BackupBundle): BundleSummary {
     transactions: w?.transactions.length ?? 0,
     labels: w?.labels.length ?? 0,
     rules: w?.rules.length ?? 0,
+    card_statements: w?.card_statements.length ?? 0,
+    accounts: w?.accounts.length ?? 0,
+    account_statements: w?.account_statements.length ?? 0,
+    account_transactions: w?.account_transactions.length ?? 0,
     device_docs: b.device_docs.length,
     device_doc_transactions: b.device_docs.reduce((n, d) => n + d.extraction.transactions.length, 0),
     has_ai: !!b.ai,

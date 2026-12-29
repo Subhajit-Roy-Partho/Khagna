@@ -13,6 +13,7 @@ import {
   MAX_BACKUP_BYTES, MIN_PASSPHRASE, ageText, backupFileName, buildBundle, chunk, parseBackup, serialize, summarize, transactionRestoreRows,
   type BackupBundle, type BundleSummary,
 } from "@/lib/backup/bundle";
+import { restoreAccounts } from "@/lib/backup/restore-accounts";
 import {
   DriveError, disconnect, driveDelete, driveDownload, driveList, driveUpload, getClientId, hasToken, isValidClientId, loadGis, pruneOld, requestToken, setClientId, type DriveFile,
 } from "@/lib/backup/drive";
@@ -116,6 +117,7 @@ export default function BackupPanel() {
   const [doWallet, setDoWallet] = useState(true);
   const [doTxns, setDoTxns] = useState(true);
   const [doDocs, setDoDocs] = useState(true);
+  const [doAccounts, setDoAccounts] = useState(true);
   const [doAi, setDoAi] = useState(true);
   const [conflict, setConflict] = useState<Conflict>("skip");
   const [skipErrors, setSkipErrors] = useState(false);
@@ -333,6 +335,7 @@ export default function BackupPanel() {
     setDoWallet(sum.has_wallet_file);
     setDoTxns(sum.transactions > 0);
     setDoDocs(sum.device_docs > 0);
+    setDoAccounts(sum.accounts > 0 || sum.card_statements > 0);
     setDoAi(sum.has_ai);
     setParsed({ bundle: r.bundle, sum, source, encrypted: r.wasEncrypted });
   }
@@ -383,7 +386,8 @@ export default function BackupPanel() {
     : planResult?.key !== planKey ? { state: "loading" } : planResult.view ? { state: "ready", view: planResult.view } : { state: "error", error: planResult.error };
 
   const planBlocked = doWallet && walletYaml && (plan.state !== "ready" || (plan.view?.has_errors && !skipErrors));
-  const nothingChosen = !(doWallet && walletYaml) && !(doTxns && (parsed?.sum.transactions ?? 0) > 0) && !(doDocs && (parsed?.sum.device_docs ?? 0) > 0) && !(doAi && parsed?.sum.has_ai);
+  const hasAccounts = !!parsed && (parsed.sum.accounts > 0 || parsed.sum.card_statements > 0);
+  const nothingChosen = !(doAccounts && hasAccounts) && !(doWallet && walletYaml) && !(doTxns && (parsed?.sum.transactions ?? 0) > 0) && !(doDocs && (parsed?.sum.device_docs ?? 0) > 0) && !(doAi && parsed?.sum.has_ai);
 
   async function applyRestore() {
     if (!parsed) return;
@@ -422,6 +426,9 @@ export default function BackupPanel() {
           done += part.length;
         }
         lines.push(`Transactions: ${added} added, ${dup} already there${unmatched ? `, ${unmatched} not matched to a card in your wallet` : ""}${skipped ? `, ${skipped} in the file could not be used` : ""}.`);
+      }
+      if (doAccounts && b.wallet && (b.wallet.accounts.length || b.wallet.card_statements.length)) {
+        lines.push(...(await restoreAccounts(b.wallet, api)));
       }
       if (doDocs && b.device_docs.length) {
         const n = await importDocs(b.device_docs);
@@ -466,7 +473,7 @@ export default function BackupPanel() {
           <legend className="field-label mb-1">What to include</legend>
           <Check1 checked={inclWallet} onChange={setInclWallet}>
             <b>Wallet data from my account</b>
-            <span className="block text-ink-mute">Cards, offers, sign-up bonuses, picks, transactions, labels and rules.</span>
+            <span className="block text-ink-mute">Cards, offers, sign-up bonuses, picks, transactions, labels, rules, statements and bank accounts.</span>
           </Check1>
           <Check1 checked={inclDocs} onChange={setInclDocs}>
             <b>Documents saved on this device</b>
@@ -541,7 +548,7 @@ export default function BackupPanel() {
               <p className="font-semibold">Backup preview</p>
               <p className="text-ink-mute">{parsed.source}{parsed.encrypted ? " (encrypted)" : ""}{s.created_at ? `, made ${fmtWhen(s.created_at)}` : ""}</p>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-                {([["Cards", s.cards], ["Offers", s.offers], ["Transactions", s.transactions], ["Device documents", s.device_docs]] as const).map(([k, v]) => (
+                {([["Cards", s.cards], ["Offers", s.offers], ["Transactions", s.transactions], ["Bank accounts", s.accounts], ["Card statements", s.card_statements], ["Device documents", s.device_docs]] as const).map(([k, v]) => (
                   <div key={k}><dt className="text-ink-mute">{k}</dt><dd className="tnum text-lg font-semibold">{v}</dd></div>
                 ))}
               </dl>
@@ -552,6 +559,7 @@ export default function BackupPanel() {
               <legend className="field-label mb-1">What to restore</legend>
               <Check1 checked={doWallet && !!walletYaml} onChange={setDoWallet} disabled={!walletYaml}>Cards, offers, bonuses and picks ({s.cards} cards)</Check1>
               <Check1 checked={doTxns && s.transactions > 0} onChange={setDoTxns} disabled={s.transactions === 0}>Transactions ({s.transactions}). Needs the cards to be in your wallet.</Check1>
+              <Check1 checked={doAccounts && (s.accounts > 0 || s.card_statements > 0)} onChange={setDoAccounts} disabled={s.accounts === 0 && s.card_statements === 0}>Bank accounts ({s.accounts}, with {s.account_transactions} transactions) and card statements ({s.card_statements}). Card statements need the cards in your wallet.</Check1>
               <Check1 checked={doDocs && s.device_docs > 0} onChange={setDoDocs} disabled={s.device_docs === 0}>Documents on this device ({s.device_docs}). Ones you already have are kept.</Check1>
               <Check1 checked={doAi && s.has_ai} onChange={setDoAi} disabled={!s.has_ai}>AI connection settings (provider, model, endpoint; no key)</Check1>
             </fieldset>

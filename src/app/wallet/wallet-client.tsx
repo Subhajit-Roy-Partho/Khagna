@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   AlertTriangle, BarChart3, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
-  ScanText,
+  ScanText, Landmark,
 } from "lucide-react";
 import type { Deadline } from "@/lib/deadlines";
 import { rule524 } from "@/lib/issuer-rules";
@@ -225,7 +225,7 @@ function WalletView() {
       <SummaryStrip loading={loading} summary={summary} cards={cards ?? []} />
       {cards && !loadError && <OnboardingChecklist cards={cards} extras={myExtras.extras} onAdd={() => setAddOpen(true)} />}
 
-      {cards && cards.length > 0 && <QuickLinks cards={cards} today={today} />}
+      {cards && <QuickLinks cards={cards} today={today} />}
 
       {loadError && (
         <div role="alert" className="notice notice-error flex flex-wrap items-center justify-between gap-2">
@@ -370,6 +370,15 @@ function QuickLinks({ cards, today }: { cards: WalletCard[]; today: string }) {
   const r = rule524(cards, today);
   return (
     <nav aria-label="More tools" className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+      <Link href="/wallet/accounts" data-testid="accounts-link" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2 sm:col-span-2">
+        <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><Landmark size={17} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Bank accounts</span>
+          <span className="block truncate text-[12.5px] text-ink-mute">Checking and savings, statements, transactions</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+      </Link>
+      {cards.length > 0 && <>
       <Link href="/wallet/cheatsheet" className="surface surface-hover flex min-h-[52px] items-center gap-3 px-3.5 py-2">
         <span className="icon-tile h-9 w-9 shrink-0" aria-hidden><ClipboardList size={17} /></span>
         <span className="min-w-0 flex-1">
@@ -386,6 +395,7 @@ function QuickLinks({ cards, today }: { cards: WalletCard[]; today: string }) {
         </span>
         <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
       </Link>
+      </>}
     </nav>
   );
 }

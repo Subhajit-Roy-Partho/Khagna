@@ -4,7 +4,7 @@
 // requireAdmin() first and write the audit_log rows.
 import { purgeStatements } from "./account-purge";
 import type { Client } from "@libsql/client";
-import { TXN_SCHEMA, getDb, initDb } from "./db";
+import { ACCOUNTS_SCHEMA, TXN_SCHEMA, getDb, initDb } from "./db";
 
 export type Fail = { ok: false; status: number; error: string };
 export type Done<T = object> = { ok: true } & T;
@@ -225,7 +225,7 @@ export async function deleteUser(
   const cur = (await c.execute({ sql: "SELECT role FROM users WHERE lower(email)=? LIMIT 1", args: [email] })).rows[0] as unknown as Row | undefined;
   if (!cur) return fail(404, "User not found.");
   const uid = Number((await c.execute({ sql: "SELECT id FROM users WHERE lower(email)=? LIMIT 1", args: [email] })).rows[0]?.id ?? 0) || null;
-  await c.batch(TXN_SCHEMA, "write"); // labels / links / rules tables (idempotent; test databases may predate them)
+  await c.batch([...TXN_SCHEMA, ...ACCOUNTS_SCHEMA], "write"); // labels / links / rules / account tables (idempotent; test databases may predate them)
   const purge = purgeStatements(email, uid);
   const res = await c.batch(
     [

@@ -23,6 +23,10 @@ export function purgeStatements(email: string, userId: number | null): InStateme
     { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${own}) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${own}) AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM user_cards WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM card_statements WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM account_transactions WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM account_statements WHERE user_email=? AND ${gone}`, args: [e, e] },
+    { sql: `DELETE FROM bank_accounts WHERE user_email=? AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM txn_labels WHERE user_email=? AND ${gone}`, args: [e, e] },
     { sql: `DELETE FROM txn_rules WHERE user_email=? AND ${gone}`, args: [e, e] },
     // shared-content footprints keyed by the anonymous reporter hash

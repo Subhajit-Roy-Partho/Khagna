@@ -8,6 +8,7 @@ import ChoiceEditor from "@/components/wallet/ChoiceEditor";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { BenefitSheet, categoryLabel, placeLabel } from "@/components/wallet/BenefitForm";
 import BonusSection from "./bonus-section";
+import CardStatements from "@/components/accounts/CardStatements";
 import CyclePanel from "@/components/cycles/CyclePanel";
 import { api, feeText, fmtDate, ordinal, telHref, todayISO, usd, webHref } from "@/components/wallet/wallet-utils";
 
@@ -98,6 +99,7 @@ export default function OverviewTab({
     ...(card.annual_fee_override !== null && card.card ? [["Listed fee", usd(card.card.annual_fee)] as [string, string]] : []),
     ...(card.credit_limit !== null ? [["Credit limit", usd(card.credit_limit)] as [string, string]] : []),
     ...(card.balance !== null ? [["Balance", `${usd(card.balance)}${card.balance_as_of ? ` (as of ${fmtDate(card.balance_as_of)})` : ""}`] as [string, string]] : []),
+    ...(card.apr !== null ? [["Purchase APR", `${card.apr}%`] as [string, string]] : []),
     ...(card.statement_day ? [["Statement", `${ordinal(card.statement_day)} of the month`] as [string, string]] : []),
     ...(card.due_day ? [["Payment due", `${ordinal(card.due_day)} of the month`] as [string, string]] : []),
     ...(card.opened_on ? [["Opened", fmtDate(card.opened_on)] as [string, string]] : []),
@@ -142,6 +144,8 @@ export default function OverviewTab({
       </section>
 
       <BonusSection card={card} reload={reload} notify={notify} />
+
+      <CardStatements card={card} reload={reload} notify={notify} />
 
       <CyclePanel card={card} reload={reload} />
 
