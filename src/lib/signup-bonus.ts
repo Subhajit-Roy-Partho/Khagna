@@ -2,6 +2,7 @@
 // Pure functions: no database access, so they are easy to test.
 import type { CardRow } from "./card-match";
 import type { UserCard } from "./wallet-types";
+import { lenientToday } from "./wallet-engine";
 
 export type BonusStatus = "active" | "done" | "expired" | "upcoming" | "skipped";
 
@@ -31,7 +32,8 @@ const DAY = 86_400_000;
 /** Anything without a known end date is assumed to end this many days out (never "no expiry"). */
 export const DEFAULT_ASSUMED_DAYS = 90;
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+/** Server default for "today" when the caller gives none: never ahead of the holder's own calendar day (see lenientToday). */
+const todayIso = () => lenientToday();
 
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -150,7 +152,7 @@ export function bonusProgress(
   uc: Pick<UserCard, "bonus_text" | "bonus_reward" | "bonus_target_spend" | "bonus_deadline" | "bonus_spent" | "bonus_done" | "opened_on"> & { bonus_deadline_assumed?: boolean; bonus_skipped?: number; created_at?: string },
   catalog: Pick<CardRow, "signup_text" | "signup_amount" | "signup_type" | "signup_spend" | "signup_days"> | null,
   autoSpent: number,
-  today = new Date().toISOString().slice(0, 10)
+  today = lenientToday()
 ): BonusProgress | null {
   const mine = !!(uc.bonus_text || uc.bonus_target_spend !== null || uc.bonus_deadline);
   const fromCatalog = !mine && !!uc.opened_on && !!catalog?.signup_text && (catalog.signup_spend ?? 0) > 0 && (catalog.signup_days ?? 0) > 0;
@@ -187,4 +189,39 @@ export function bonusProgress(
     perMonthNeeded: live && remaining > 0 ? Math.round((remaining / daysLeft!) * 30 * 100) / 100 : null,
     status, source: mine ? "mine" : "catalog", spentAuto, received: !!uc.bonus_done,
   };
+}
+
+/**
+ * SQL for the sign-up bonus spend of every card of one user (one row per user_card_id, `s` = net spend).
+ *  - net: purchases minus refunds (SUM of signed amounts; refunds are negative). Never below 0 (clamped by the caller).
+ *  - excluded rows (transfers, card payments, reimbursed: docs/23) are ignored.
+ *  - payments, fees and interest are ignored too: a payment is a negative row (docs/10) and is normally excluded;
+ *    a fee or interest charge is a positive row, so its merchant text is matched (heuristic, no category exists).
+ *  - window start: opened_on when known. With no opening date: deadline minus the catalog's signup_days
+ *    (the window implied by the deadline and the required days); when signup_days is unknown, deadline minus 90 days;
+ *    when there is no deadline either, today minus 90 days.
+ *  - window end: the deadline when set (no end when blank).
+ */
+export const BONUS_NON_SPEND_PATTERNS = ["%autopay%", "%payment thank%", "%payment - thank%", "%interest charge%", "%finance charge%", "%late fee%", "%annual fee%", "%annual membership fee%", "%transaction fee%", "%cash advance%"] as const;
+
+export function bonusSpendQuery(email: string): { sql: string; args: (string | number)[] } {
+  const excl = BONUS_NON_SPEND_PATTERNS.map(() => "LOWER(COALESCE(t.merchant,'')) NOT LIKE ?").join(" AND ");
+  const start = `CASE
+      WHEN COALESCE(u.opened_on,'') <> '' THEN u.opened_on
+      WHEN COALESCE(u.bonus_deadline,'') <> '' AND CAST(COALESCE(c.signup_days,0) AS INTEGER) > 0 THEN date(u.bonus_deadline, '-' || CAST(c.signup_days AS INTEGER) || ' days')
+      WHEN COALESCE(u.bonus_deadline,'') <> '' THEN date(u.bonus_deadline, '-90 days')
+      ELSE date('now', '-90 days')
+    END`;
+  const sql = `SELECT t.user_card_id, COALESCE(SUM(t.amount),0) s
+    FROM card_transactions t
+    JOIN user_cards u ON u.id = t.user_card_id
+    LEFT JOIN cards c ON c.id = u.card_id
+    WHERE u.user_email = ?
+      AND COALESCE(t.excluded,0) = 0
+      AND ${excl}
+      AND NOT (t.amount < 0 AND LOWER(COALESCE(t.merchant,'')) LIKE '%payment%')
+      AND t.posted_on >= ${start}
+      AND (COALESCE(u.bonus_deadline,'') = '' OR t.posted_on <= u.bonus_deadline)
+    GROUP BY t.user_card_id`;
+  return { sql, args: [email, ...BONUS_NON_SPEND_PATTERNS] };
 }

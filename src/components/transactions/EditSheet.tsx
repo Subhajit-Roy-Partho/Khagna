@@ -5,6 +5,7 @@ import Sheet from "@/components/wallet/Sheet";
 import { CATEGORIES } from "@/lib/card-match";
 import { normalizeDescription } from "@/lib/txn-categorize";
 import { api } from "@/components/wallet/wallet-utils";
+import AmountField, { parseAmountInput, type AmountKind } from "./AmountField";
 import LabelPicker from "./LabelPicker";
 import { isOn } from "./format";
 import type { LabelInfo, TxRow } from "./types";
@@ -23,7 +24,9 @@ export default function EditSheet({
 }) {
   const [date, setDate] = useState(row.posted_on);
   const [merchant, setMerchant] = useState(row.merchant);
-  const [amount, setAmount] = useState(String(row.amount));
+  // stored sign: purchases positive, refunds/credits negative; the field shows the magnitude and the kind carries the sign
+  const [kind, setKind] = useState<AmountKind>(row.amount < 0 ? "refund" : "purchase");
+  const [amount, setAmount] = useState(String(Math.abs(row.amount)));
   const [category, setCategory] = useState(row.category || "other");
   const [note, setNote] = useState(row.note || "");
   const [excluded, setExcluded] = useState(isOn(row.excluded));
@@ -49,10 +52,11 @@ export default function EditSheet({
 
   async function save() {
     setErr("");
-    const amt = Number(amount);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setErr("Pick a valid date.");
     if (!merchant.trim()) return setErr("Enter the merchant.");
-    if (!Number.isFinite(amt) || amt === 0) return setErr("Enter a non-zero amount (negative for a refund).");
+    const money = parseAmountInput(kind, amount);
+    if (!money.ok) return setErr(money.error);
+    const amt = money.value;
     setBusy(true);
     const body = {
       posted_on: date, merchant: merchant.trim(), amount: amt, category, note: note.trim(), excluded: excluded ? 1 : 0, labels: names,
@@ -82,16 +86,11 @@ export default function EditSheet({
       }
     >
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="field-label" htmlFor={`${id}-date`}>Date</label>
-            <input id={`${id}-date`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div>
-            <label className="field-label" htmlFor={`${id}-amt`}>Amount</label>
-            <input id={`${id}-amt`} type="number" inputMode="decimal" step="0.01" className="input" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </div>
+        <div>
+          <label className="field-label" htmlFor={`${id}-date`}>Date</label>
+          <input id={`${id}-date`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
+        <AmountField idBase={id} kind={kind} onKind={setKind} amount={amount} onAmount={setAmount} />
         <div>
           <label className="field-label" htmlFor={`${id}-m`}>Merchant</label>
           <input id={`${id}-m`} className="input" value={merchant} maxLength={200} onChange={(e) => setMerchant(e.target.value)} />

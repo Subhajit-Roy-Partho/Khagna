@@ -3,6 +3,7 @@ import { getDb, initDb } from "@/lib/db";
 import { runPipeline, ALL_RETAILERS } from "@/lib/crawl/pipeline";
 import type { RetailerId } from "@/lib/crawl/types";
 import { audit, requireAdmin } from "@/lib/require-user";
+import { createHash, timingSafeEqual } from "crypto";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // Hobby + fluid compute allows up to 300 s; see route segment config docs
@@ -48,10 +49,55 @@ export async function POST(req: NextRequest) {
 // small staples subset to stay under serverless timeouts. Use POST for full runs.)
 const CRON_STAPLES = ["milk", "eggs", "bread", "chicken", "banana", "basmati", "sugar", "coffee"];
 
+/** Constant-time string equality (hashes first so the lengths never leak). */
+function sameSecret(given: string, secret: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(secret);
+  const h = (x: Buffer) => createHash("sha256").update(x).digest();
+  return timingSafeEqual(h(a), h(b)) && a.length === b.length;
+}
+
+/**
+ * Gate for GET ?run=1 (the Vercel cron path).
+ *  - CRON_SECRET set: `Authorization: Bearer <CRON_SECRET>` (what Vercel cron sends) or an admin session.
+ *    Anything else is refused before the pipeline starts.
+ *  - CRON_SECRET not set: the cron keeps working without a secret, but a run is refused while a run
+ *    started in the last 6 hours is recorded in crawl_runs (429, with Retry-After).
+ * Returns a Response to send back, or null to go ahead.
+ */
+async function authorizeCronRun(req: NextRequest): Promise<Response | null> {
+  const secret = (process.env.CRON_SECRET ?? "").trim();
+  if (secret) {
+    const authz = req.headers.get("authorization") ?? "";
+    if (/^\s*bearer\b/i.test(authz)) {
+      const given = authz.replace(/^\s*bearer\s+/i, "").trim();
+      if (given && sameSecret(given, secret)) return null;
+      return Response.json({ ok: false, error: "Invalid cron secret." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    }
+    const auth = await requireAdmin();
+    return "error" in auth ? auth.error : null;
+  }
+  await initDb();
+  const recent = (
+    await getDb().execute(
+      `SELECT started_at, CAST((julianday(started_at,'+6 hours') - julianday('now')) * 86400 AS INTEGER) AS retry_after
+       FROM crawl_runs WHERE started_at >= datetime('now','-6 hours') ORDER BY id DESC LIMIT 1`
+    )
+  ).rows[0] as unknown as { started_at?: string; retry_after?: number } | undefined;
+  if (!recent?.started_at) return null;
+  const wait = Math.max(60, Number(recent.retry_after) || 3600);
+  return Response.json(
+    { ok: false, error: `A crawl started at ${recent.started_at} UTC. Refusing to start another within 6 hours.`, last_started_at: recent.started_at },
+    { status: 429, headers: { "Retry-After": String(wait), "Cache-Control": "no-store" } }
+  );
+}
+
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     if (sp.get("run") === "1") {
+      const refused = await authorizeCronRun(req);
+      if (refused) return refused;
       const retailers = (sp.get("retailers")?.split(",") ?? ["frys"]).filter((r) =>
         (ALL_RETAILERS as string[]).includes(r)
       ) as RetailerId[];

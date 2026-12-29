@@ -23,7 +23,13 @@ export async function DELETE(req: NextRequest) {
     const b = await readBody(req);
     const r = await deleteCatalogCard(b.id, b.force === true);
     if (!r.ok) return failResponse(r);
-    await audit(auth.user.email, "card.delete", `${r.id} ${r.name}`, `force=${b.force === true} detached=${r.detached} benefits=${r.benefitsDeleted}`);
+    const rel = r.related;
+    await audit(
+      auth.user.email,
+      "card.delete",
+      `${r.id} ${r.name}`,
+      `force=${b.force === true} detached=${r.detached} benefits=${r.benefitsDeleted} cycles=${rel.cyclesDeleted} extrasRemoved=${rel.extrasRemoved} communityOffers=${rel.communityOffersDeleted} choiceHistoryDetached=${rel.choiceHistoryDetached} suggestionsDetached=${rel.suggestionsDetached}`
+    );
     return Response.json(r);
   } catch (e) {
     return serverError(e);

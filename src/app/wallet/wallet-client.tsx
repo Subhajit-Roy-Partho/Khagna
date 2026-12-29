@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   AlertTriangle, BarChart3, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
-  ScanText,
+  ScanText, TrendingUp,
 } from "lucide-react";
 import type { Deadline } from "@/lib/deadlines";
 import { rule524 } from "@/lib/issuer-rules";
+import { drawsOwnFunds } from "@/lib/card-fields";
 import { getOwned } from "@/lib/owned-cards";
 import { HOLDER_TYPES, type WalletCard, type WalletSummary } from "@/lib/wallet-types";
 import AddCardSheet from "@/components/wallet/AddCardSheet";
@@ -316,6 +317,18 @@ function WalletView() {
         </section>
       )}
 
+      {/* shown with or without cards: investments do not depend on the wallet */}
+      <section aria-label="Investments" className="grid grid-cols-[minmax(0,1fr)]">
+          <Link href="/wallet/investments" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
+            <span className="icon-tile shrink-0" aria-hidden><TrendingUp size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Investments</span>
+              <span className="block text-[13px] text-ink-mute">Holdings, returns and recurring investments.</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+          </Link>
+      </section>
+
       {cards && cards.length > 0 && <InsightsPanel />}
 
       <section aria-labelledby="your-data" className="surface surface-pad grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -427,7 +440,10 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
   const needsPick = pending.length > 0;
   const pickWhen = pending[0]?.period === "monthly" ? "month" : pending[0]?.period === "quarterly" ? "quarter" : "";
   const rewards = rewardLines(c, today).slice(0, 2);
-  const dueIn = c.due_day ? daysToNextDay(c.due_day) : null;
+  // debit and prepaid cards have no statement or due day
+  const stmtShown = !!c.statement_day && !drawsOwnFunds(c.card_kind);
+  const dueShown = !!c.due_day && !drawsOwnFunds(c.card_kind);
+  const dueIn = dueShown && c.due_day ? daysToNextDay(c.due_day) : null;
   const dueSoon = dueIn !== null && dueIn <= 5 && c.status === "active";
   const holder = HOLDER_TYPES.find((h) => h.id === c.holder_type);
   const img = c.card?.image_url;
@@ -476,11 +492,11 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
       <div className="mt-auto grid grid-cols-[minmax(0,1fr)] gap-0.5 text-[12.5px] text-ink-soft">
         <p className="tnum font-medium text-ink">{feeText(c)}</p>
         {rewards.length > 0 && <p className="truncate" title={rewards.map((r) => r.text).join(", ")}>{rewards.map((r) => r.text).join(" · ")}</p>}
-        {(c.statement_day || c.due_day) && (
+        {(stmtShown || dueShown) && (
           <p className="tnum text-ink-mute">
-            {c.statement_day ? `Statement ${ordinal(c.statement_day)}` : ""}
-            {c.statement_day && c.due_day ? " · " : ""}
-            {c.due_day ? `Due ${ordinal(c.due_day)}` : ""}
+            {stmtShown && c.statement_day ? `Statement ${ordinal(c.statement_day)}` : ""}
+            {stmtShown && dueShown ? " · " : ""}
+            {dueShown && c.due_day ? `Due ${ordinal(c.due_day)}` : ""}
           </p>
         )}
       </div>

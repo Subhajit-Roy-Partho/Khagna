@@ -1,7 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb } from "@/lib/db";
 import { haversineKm } from "@/lib/geo";
-import { pricePerKg } from "@/lib/units";
+import { ALL_UNITS, pricePerKg } from "@/lib/units";
+import { requireUser } from "@/lib/require-user";
+import { cleanText, failFrom } from "@/lib/reporter";
+import { ValidationError } from "@/lib/wallet-validate";
+
+/** The body must be a JSON object; anything else is a 400 with a plain message. */
+async function jsonObject(req: NextRequest): Promise<Record<string, unknown>> {
+  const v = await req.json().catch(() => null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new ValidationError("The request body must be a JSON object.");
+  return v as Record<string, unknown>;
+}
+
+/** One of `allowed`, or `fallback` when the field is absent or empty. */
+function oneOfOr<T extends string>(v: unknown, allowed: readonly T[], label: string, fallback: T): T {
+  if (v === undefined || v === null || v === "") return fallback;
+  if (typeof v !== "string" || !(allowed as readonly string[]).includes(v)) throw new ValidationError(`${label} must be one of: ${allowed.join(", ")}.`);
+  return v as T;
+}
+
+/** True only for an absolute http:// or https:// URL with no credentials. */
+function safeWebUrl(v: unknown): string {
+  if (typeof v !== "string" || !v) return "";
+  try {
+    const u = new URL(v);
+    return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? v : "";
+  } catch {
+    return "";
+  }
+}
+
+/** An http(s) link (<= max chars, no spaces or markup), or "" when absent. Other schemes are refused. */
+function webUrl(v: unknown, label: string, max = 300): string {
+  if (v === undefined || v === null || v === "") return "";
+  if (typeof v !== "string") throw new ValidationError(`${label} must be text.`);
+  const s = v.trim();
+  if (!s) return "";
+  if (s.length > max) throw new ValidationError(`${label} must be at most ${max} characters.`);
+  if (/[\u0000-\u0020\u007f-\u009f<>"'`\\]/.test(s) || !safeWebUrl(s)) throw new ValidationError(`${label} must be a valid http:// or https:// link.`);
+  return s;
+}
 
 // GET /api/items?q=&city=&lat=&lng=&radiusKm=&unit=kg&sort=price&online=include|only|exclude
 export async function GET(req: NextRequest) {
@@ -82,20 +121,29 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const ITEM_CATEGORIES = ["grocery", "produce", "dairy", "meat", "fish", "bakery", "spices", "frozen", "beverages", "household", "other"];
+
+// POST /api/items {name_en, name_bn?, name_alt?, category?, image_url?, base_unit?} — signed-in users only.
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireUser();
+    if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();
-    const body = await req.json();
-    const { name_en, name_bn = "", name_alt = "", category = "grocery", image_url = "", base_unit = "kg" } = body;
-    if (!name_en) return NextResponse.json({ ok: false, error: "name_en required" }, { status: 400 });
+    const b = await jsonObject(req);
+    const name_en = cleanText(b.name_en, 120);
+    if (!name_en) throw new ValidationError("Item name is required.");
+    const name_bn = cleanText(b.name_bn ?? "", 120);
+    const name_alt = cleanText(b.name_alt ?? "", 120);
+    const category = oneOfOr(b.category, ITEM_CATEGORIES, "category", "grocery");
+    const base_unit = oneOfOr(b.base_unit, ALL_UNITS, "base_unit", "kg");
+    const image_url = webUrl(b.image_url, "Image link");
     await db.execute({
       sql: "INSERT INTO items (name_en, name_bn, name_alt, category, image_url, base_unit) VALUES (?,?,?,?,?,?)",
       args: [name_en, name_bn, name_alt, category, image_url, base_unit],
     });
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return failFrom(e, "items");
   }
 }

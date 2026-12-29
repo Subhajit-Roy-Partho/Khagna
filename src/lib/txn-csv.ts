@@ -3,36 +3,58 @@
 //  - detectFormat: recognises common issuer exports and guesses the sign convention
 //  - toTransactions: rows + mapping -> normalised { posted_on, merchant, amount } list
 
+import type { RowIssue } from "./txn-types";
+
 export type CsvTable = { headers: string[]; rows: string[][] };
 
-/** RFC-4180 parser. Returns all records (the first one is the header row for most files). */
-export function parseCsvRecords(text: string): string[][] {
+/**
+ * RFC-4180 parser. Returns the records and, for each, the physical line it starts on (1-based, counting
+ * newlines inside quoted fields). Blank records are dropped together with their line numbers.
+ */
+export function parseCsvRecordsWithLines(text: string): { records: string[][]; lines: number[] } {
   let s = String(text ?? "");
   if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
   const out: string[][] = [];
+  const starts: number[] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
   let any = false; // current record has content (distinguishes "" from an empty line)
+  let line = 1;
+  let recLine = 1;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
+    if (!any && field === "" && row.length === 0) recLine = line;
     if (inQuotes) {
       if (c === '"') {
         if (s[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-      } else field += c;
+      } else {
+        field += c;
+        if (c === "\n" || (c === "\r" && s[i + 1] !== "\n")) line++;
+      }
       continue;
     }
     if (c === '"') { inQuotes = true; any = true; }
     else if (c === ",") { row.push(field); field = ""; any = true; }
     else if (c === "\r" || c === "\n") {
       if (c === "\r" && s[i + 1] === "\n") i++;
-      if (any || field !== "") { row.push(field); out.push(row); }
+      line++;
+      if (any || field !== "") { row.push(field); out.push(row); starts.push(recLine); }
       row = []; field = ""; any = false;
     } else { field += c; any = true; }
   }
-  if (any || field !== "") { row.push(field); out.push(row); }
-  // drop records that are entirely blank
-  return out.filter((r) => r.some((x) => x.trim() !== ""));
+  if (any || field !== "") { row.push(field); out.push(row); starts.push(recLine); }
+  const records: string[][] = [];
+  const lines: number[] = [];
+  out.forEach((r, i) => {
+    if (r.some((x) => x.trim() !== "")) { records.push(r); lines.push(starts[i]); }
+  });
+  return { records, lines };
+}
+
+/** RFC-4180 parser. Returns all records (the first one is the header row for most files). */
+export function parseCsvRecords(text: string): string[][] {
+  return parseCsvRecordsWithLines(text).records;
 }
 
 /** Parse and split into headers + rows. Rows are padded/truncated to the header width. */
@@ -212,9 +234,10 @@ export function detectFormat(headers: string[], rows: string[][]): CsvFormat {
  * Parse a CSV file's text in one go: handles header-less exports (Bank of America checking,
  * Wells Fargo: "12/03/2026","-84.12","*","","COSTCO WHSE #123") by treating row 1 as data.
  */
-export function analyzeCsv(text: string): { headers: string[]; rows: string[][]; format: CsvFormat } {
-  const recs = parseCsvRecords(text);
-  if (!recs.length) return { headers: [], rows: [], format: detectFormat([], []) };
+export function analyzeCsv(text: string): { headers: string[]; rows: string[][]; lines: number[]; format: CsvFormat } {
+  const parsed = parseCsvRecordsWithLines(text);
+  const recs = parsed.records;
+  if (!recs.length) return { headers: [], rows: [], lines: [], format: detectFormat([], []) };
   const width = Math.max(...recs.map((r) => r.length));
   const padded = recs.map((r) => (r.length === width ? r : [...r, ...Array(width - r.length).fill("")]));
   const first = padded[0];
@@ -223,11 +246,11 @@ export function analyzeCsv(text: string): { headers: string[]; rows: string[][];
     const headers = Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
     const rows = padded;
     const mapping = inferFromContent(headers, rows);
-    return { headers, rows, format: { name: "Header-less (Bank of America / Wells Fargo style)", mapping, flipSign: guessFlip(rows, mapping), confidence: 0.4, headerless: true } };
+    return { headers, rows, lines: parsed.lines, format: { name: "Header-less (Bank of America / Wells Fargo style)", mapping, flipSign: guessFlip(rows, mapping), confidence: 0.4, headerless: true } };
   }
   const headers = first.map((x) => x.trim());
   const rows = padded.slice(1);
-  return { headers, rows, format: detectFormat(headers, rows) };
+  return { headers, rows, lines: parsed.lines.slice(1), format: detectFormat(headers, rows) };
 }
 
 // ---------------------------------------------------------------------------
@@ -235,37 +258,53 @@ export function analyzeCsv(text: string): { headers: string[]; rows: string[][];
 // ---------------------------------------------------------------------------
 
 export type ParsedTxn = { posted_on: string; merchant: string; amount: number };
-export type ToTransactionsResult = { transactions: ParsedTxn[]; skipped: number; reasons: string[] };
+export type ToTransactionsResult = { transactions: ParsedTxn[]; skipped: number; reasons: string[]; issues: RowIssue[] };
+
+const clip = (s: string) => (s.length > 40 ? `${s.slice(0, 40)}...` : s);
 
 /**
  * Convert data rows to transactions with purchases POSITIVE and refunds/payments NEGATIVE
  * (the Txn convention). `flipSign` negates single-column amounts (Chase-style files).
  * Debit/credit layouts: debit = purchase (+), credit = refund/payment (-).
- * Rows with an unparseable date or amount are counted in `skipped`.
+ * Rows with an unparseable date or amount are counted in `skipped` and listed in `issues`
+ * ("line N" when `lines` (the file line of each row) is given, else "row N").
  */
-export function toTransactions(rows: string[][], mapping: CsvMapping, flipSign: boolean): ToTransactionsResult {
+export function toTransactions(rows: string[][], mapping: CsvMapping, flipSign: boolean, lines?: number[]): ToTransactionsResult {
   const transactions: ParsedTxn[] = [];
   const reasons: string[] = [];
+  const issues: RowIssue[] = [];
   let skipped = 0;
-  for (const r of rows) {
-    const posted_on = normalizeDate(r[mapping.date] ?? "");
+  rows.forEach((r, idx) => {
+    const dateRaw = String(r[mapping.date] ?? "").trim();
+    const posted_on = normalizeDate(dateRaw);
     const merchant = String(r[mapping.description] ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
     let amount = NaN;
+    let amountRaw = "";
     if (mapping.amount >= 0) {
-      amount = parseAmount(r[mapping.amount] ?? "");
+      amountRaw = String(r[mapping.amount] ?? "").trim();
+      amount = parseAmount(amountRaw);
       if (flipSign && !Number.isNaN(amount)) amount = -amount;
     } else {
-      const d = mapping.debit >= 0 ? parseAmount(r[mapping.debit] ?? "") : NaN;
-      const c = mapping.credit >= 0 ? parseAmount(r[mapping.credit] ?? "") : NaN;
+      const dRaw = mapping.debit >= 0 ? String(r[mapping.debit] ?? "").trim() : "";
+      const cRaw = mapping.credit >= 0 ? String(r[mapping.credit] ?? "").trim() : "";
+      amountRaw = [dRaw, cRaw].filter(Boolean).join(" / ");
+      const d = mapping.debit >= 0 ? parseAmount(dRaw) : NaN;
+      const c = mapping.credit >= 0 ? parseAmount(cRaw) : NaN;
       if (!Number.isNaN(d) && d !== 0) amount = Math.abs(d);
       else if (!Number.isNaN(c) && c !== 0) amount = -Math.abs(c);
     }
     if (!posted_on || Number.isNaN(amount) || amount === 0 || !merchant) {
       skipped++;
       if (reasons.length < 5) reasons.push(!posted_on ? "bad date" : !merchant ? "no description" : "bad amount");
-      continue;
+      const why = !posted_on
+        ? (dateRaw ? `date "${clip(dateRaw)}" is not a recognised date` : "date is empty")
+        : !merchant ? "description is empty"
+        : Number.isNaN(amount) ? (amountRaw ? `amount "${clip(amountRaw)}" is not a number` : "amount is empty")
+        : "amount is zero";
+      issues.push({ at: lines?.[idx] !== undefined ? `line ${lines[idx]}` : `row ${idx + 1}`, reason: why });
+      return;
     }
     transactions.push({ posted_on, merchant, amount: Math.round(amount * 100) / 100 });
-  }
-  return { transactions, skipped, reasons };
+  });
+  return { transactions, skipped, reasons, issues };
 }

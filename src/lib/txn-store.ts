@@ -60,11 +60,12 @@ export function merchantIdFor(merchant: string, category: string): string {
 
 /**
  * Final category and merchant_id of an incoming row.
- * Order: an explicit category other than "other" wins; else a rule's category; else auto-detection from the merchant text.
+ * Order: an explicit category (including "other") is final; else a rule's category; else auto-detection from the merchant text.
+ * Auto-detection runs only when no category was sent.
  */
 export function resolveCategory(merchant: string, explicit: string, ruleCategory: string): { category: string; merchant_id: string } {
   const guess = categorizeMerchant(merchant);
-  if (explicit && explicit !== "other") return { category: explicit, merchant_id: guess.category === explicit ? guess.merchant_id : "" };
+  if (explicit) return { category: explicit, merchant_id: guess.category === explicit ? guess.merchant_id : "" };
   if (ruleCategory) return { category: ruleCategory, merchant_id: guess.category === ruleCategory ? guess.merchant_id : "" };
   return { category: guess.category, merchant_id: guess.merchant_id };
 }

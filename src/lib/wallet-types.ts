@@ -1,6 +1,7 @@
 // Shared (client + server) types and constants for the wallet. No imports from
 // server-only modules so client components can use this file.
 import type { BenefitRow, CardRow } from "./card-match";
+import type { AutopayMode, CardKind } from "./card-fields";
 
 export type HolderType = "primary" | "authorized_user" | "joint_holder" | "additional_card" | "employee";
 
@@ -46,6 +47,18 @@ export type UserCard = {
   bonus_done: number; // 0 | 1
   /** 1 = the holder decided not to pursue the sign-up bonus: hidden from highlights and deadlines */
   bonus_skipped: number; // 0 | 1
+  /** card kind and terms (src/lib/card-fields.ts); all optional */
+  card_kind: CardKind;
+  is_business: number; // 0 | 1
+  virtual_card: number; // 0 | 1
+  mobile_wallets: string; // comma list of MOBILE_WALLETS ids, "" = none
+  apr: number | null; // purchase APR, percent 0..100
+  promo_apr: number | null; // promotional APR, percent 0..100
+  promo_apr_ends: string; // YYYY-MM-DD or ""
+  autopay: AutopayMode;
+  foreign_fee_pct: number | null; // 0..10
+  closed_on: string; // YYYY-MM-DD or "", never before opened_on
+  annual_fee_day: number | null; // 1..31, day within fee_month (clamped to the month length)
   created_at: string;
   updated_at: string;
 };

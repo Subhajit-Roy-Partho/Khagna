@@ -24,6 +24,7 @@ Rules enforced in the SQL itself (race-safe): the last remaining admin can be ne
 | Crawl | recent `crawl_runs`, Run crawl now |
 | Suggestions | open queue of user reports grouped by (target, kind): accept / reject / apply, admin note |
 | Extras | extra benefits incl. expired and removed: add, edit, verify, soft remove |
+| Content | stores (with their prices), items (with their prices), comments, and the read-only corrections log. Delete store / item / comment behind a confirm dialog |
 | Audit log | latest 100 admin actions |
 
 The active tab is kept in the URL hash (`/admin#users`).
@@ -39,7 +40,9 @@ All return `{ ok, ... }`; errors are `401` (signed out), `403` `Admin access req
 | `PATCH /api/admin/users` `{email, role}` | change role |
 | `DELETE /api/admin/users` `{email}` | delete user + `user_cards`, `user_card_benefits`, `user_card_offers`, `card_transactions` in one transaction |
 | `GET /api/admin/cards` | catalog with benefit counts, in-wallet counts, blank fields |
-| `DELETE /api/admin/cards` `{id, force?}` | delete a catalog card and its benefits; `409` if wallets use it unless `force: true`, which detaches those wallet cards (`card_id` NULL, name/bank/fee copied into `custom_*`) |
+| `DELETE /api/admin/cards` `{id, force?}` | delete a catalog card with its benefits, its bonus-category cycles (and their users' activation rows) and its community offers (with their reports); user choice history and suggestions keep their rows with `card_id` NULL; extras are soft-removed (`status='removed'`). `409` if wallets use it unless `force: true`, which detaches those wallet cards (`card_id` NULL, name/bank/fee copied into `custom_*`). Wallet cards are never deleted |
+| `GET /api/admin/content?kind=stores\|items\|prices\|comments\|corrections&q=&store_id=&item_id=&limit=&offset=` | moderation lists; `prices` needs `store_id` or `item_id` to narrow it; `{rows, total}` |
+| `DELETE /api/admin/content?kind=store\|item\|comment&id=` | delete a store or item together with its prices and comments (one transaction). Corrections that pointed at it stay in the log with the link set to NULL. Audit action `content.delete.<kind>` |
 | `PATCH /api/admin/cards/benefits` `{id, ...fields}` | edit one catalog benefit |
 | `DELETE /api/admin/cards/benefits` `{id}` | delete one catalog benefit |
 | `GET /api/admin/audit?limit=` | audit log, newest first, max 200 |
@@ -64,7 +67,7 @@ and never carry admin rights (an admin's agent creates unverified community cont
 ## Security notes
 
 - Every handler starts with `requireAdmin()`; SQL is parameterised; input is length- and range-bounded.
-- Every mutation writes an `audit_log` row (`actor_email`, `action`, `target`, `detail`): `user.role`, `user.delete`, `card.create|update|delete`, `benefit.add|update|delete`, `extra.create|update|remove`, `suggestion.resolve|apply`, `catalog.seed`, `crawl.run`, `scrape.run`.
+- Every mutation writes an `audit_log` row (`actor_email`, `action`, `target`, `detail`): `user.role`, `user.delete`, `card.create|update|delete`, `benefit.add|update|delete`, `extra.create|update|remove`, `suggestion.resolve|apply`, `catalog.seed`, `crawl.run`, `scrape.run`, `content.delete.store|item|comment`.
 - Delete actions are behind a confirm dialog in the UI; user deletion needs the email typed.
-- `GET /api/crawl?run=1` (the cron path) has no authentication in the code today: anyone who knows the URL can start a crawl. Protect it with `CRON_SECRET` (Vercel sends `Authorization: Bearer $CRON_SECRET`) if that matters.
+- `GET /api/crawl?run=1` (the cron path) requires `Authorization: Bearer $CRON_SECRET` or an admin session when `CRON_SECRET` is set; without it, runs are limited to one per 6 hours (see docs/06).
 - Wallet data is private per user; the panel only shows counts, never card numbers (the app stores last four digits only).

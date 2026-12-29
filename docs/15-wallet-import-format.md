@@ -61,6 +61,24 @@ Card fields (all optional, same rules as `POST /api/wallet`, see `docs/08-wallet
 `status` (`active` `closed` `frozen`), `notes` (max 1000). Dates are `YYYY-MM-DD` and must be real
 calendar dates. Numbers may be written `"$1,500"`.
 
+Card kind and terms (optional; the defaults are the existing behaviour):
+
+| Key | Rule |
+|---|---|
+| `card_kind` | `credit` (default), `charge`, `debit`, `prepaid`, `secured`, `store`. Debit and prepaid cards have no statement, due day, credit limit, APR or autopay: those keys are ignored for them and hidden in the app. |
+| `is_business` | `true`/`false` |
+| `virtual_card` | `true`/`false` (a virtual card number) |
+| `mobile_wallets` | list or comma list of `apple`, `google`, `samsung`, `paypal` |
+| `apr` | purchase APR, percent 0..100 |
+| `promo_apr` | promo APR, percent 0..100 |
+| `promo_apr_ends` | `YYYY-MM-DD`; a reminder "0% / promo APR ends" is shown from 30 days before to 30 days after |
+| `autopay` | `none` (default), `minimum`, `statement`, `full`. With `statement` or `full` the payment reminder reads "Autopay on - check funds." |
+| `foreign_fee_pct` | foreign transaction fee, percent 0..10 |
+| `closed_on` | `YYYY-MM-DD`, not before `opened_on` |
+| `annual_fee_day` | 1..31, the day within `fee_month` the fee posts (clamped to the month length). Without it the reminder is for the start of the month. |
+
+Utilisation (balance / credit limit) is shown on the card overview, with a text warning at 30% and 90%. It is not shown for debit or prepaid cards, or when there is no credit limit (charge cards).
+
 `signup_bonus` (optional map; maps to the card columns `bonus_text`, `bonus_reward`,
 `bonus_target_spend`, `bonus_deadline`, `bonus_spent`, `bonus_done`, `bonus_skipped`):
 

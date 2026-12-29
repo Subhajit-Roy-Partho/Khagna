@@ -66,8 +66,8 @@ activation steps <= 600, messages <= 1000, `url` must be `https://` (<= 300, no 
   password account (open registration, 8+ char passwords).
 
 ## `GET/POST /api/comments`
-- `GET` → `{ corrections (100), comments (100) }` newest first.
-- `POST {text, tag?, store_id?, item_id?}`.
+- `GET` → `{ ok, signedIn, comments (100), corrections (100) }` newest first. The corrections log (with submitters' names) is returned only to signed-in users; anonymous callers get `corrections: []` and `signedIn: false`.
+- `POST {text, tag?, store_id?, item_id?}` (sign-in required).
 
 ## `POST /api/upload`
 Multipart `file` → aggressively compressed Cloudinary URL (`q_auto:low, f_auto`,

@@ -13,6 +13,9 @@ export type ImportRow = {
   external_id?: string;
 };
 
+/** One row the importer could not read: where it is in the file ("line 12", "transaction 3") and why. */
+export type RowIssue = { at: string; reason: string };
+
 export type TxnLabel = { id: number; name: string; color: string };
 
 export type TxnRule = {

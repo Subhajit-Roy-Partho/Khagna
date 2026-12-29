@@ -169,7 +169,7 @@ export default function CatalogTab() {
           title="Delete this catalog card?"
           body={
             <>
-              <b>{del.name}</b> and its {del.benefits} benefit{del.benefits === 1 ? "" : "s"} will be removed for everyone. This cannot be undone.
+              <b>{del.name}</b> and its {del.benefits} benefit{del.benefits === 1 ? "" : "s"} will be removed for everyone, together with its bonus-category cycles and community offers. Its extras are marked removed (kept in the database, hidden from users). Wallet cards are never deleted. This cannot be undone.
             </>
           }
           confirmLabel="Delete card"

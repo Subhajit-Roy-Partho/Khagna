@@ -4,7 +4,7 @@
 import { getDb, initDb } from "./db";
 import { CATEGORIES } from "./card-match";
 import type { CategoryId } from "./card-match";
-import type { ChoiceSlot } from "./card-options";
+import { getCardOptions, type ChoiceSlot } from "./card-options";
 import {
   type CardCycle,
   type ChoiceHistoryEntry,
@@ -203,10 +203,14 @@ export async function deleteCycle(id: number): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 
-const SLOT_KIND: Partial<Record<ChoiceSlot["period"], PeriodKind>> = { quarterly: "quarter", monthly: "month", annual: "quarter" };
+/** Stored history kind. "year" is used only for annual slots (one pick per calendar year, labelled with the year). */
+export type HistoryKind = PeriodKind | "year";
+export type ChoiceHistoryRow = Omit<ChoiceHistoryEntry, "period_kind"> & { period_kind: HistoryKind };
 
-/** The period kind a slot's picks are filed under (annual picks are filed under the year's first quarter). null = not tracked. */
-export function slotPeriodKind(slot: Pick<ChoiceSlot, "period">): PeriodKind | null {
+const SLOT_KIND: Partial<Record<ChoiceSlot["period"], HistoryKind>> = { quarterly: "quarter", monthly: "month", annual: "year" };
+
+/** The period kind a slot's picks are filed under (annual picks are filed under their calendar year). null = not tracked. */
+export function slotPeriodKind(slot: Pick<ChoiceSlot, "period">): HistoryKind | null {
   return SLOT_KIND[slot.period] ?? null;
 }
 
@@ -223,7 +227,7 @@ export async function recordChoice(
   if (!kind) return;
   await initDb();
   const db = getDb();
-  const p = slot.period === "annual" ? { year: periodOf("quarter", today).year, period: 1 } : periodOf(kind, today);
+  const p = kind === "year" ? { year: Number(today.slice(0, 4)), period: 1 } : periodOf(kind, today);
   if (!picks.length) {
     await db.execute({ sql: "DELETE FROM user_choice_history WHERE user_email=? AND user_card_id=? AND slot_key=? AND year=? AND period=?", args: [email, userCardId, slot.key, p.year, p.period] });
     return;
@@ -232,11 +236,11 @@ export async function recordChoice(
     sql: `INSERT INTO user_choice_history (user_email, user_card_id, card_id, slot_key, period_kind, year, period, picks, labels, rate, saved_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))
           ON CONFLICT(user_card_id, slot_key, year, period) DO UPDATE SET picks=excluded.picks, labels=excluded.labels, rate=excluded.rate, saved_at=datetime('now')`,
-    args: [email, userCardId, cardId, slot.key, slot.period === "annual" ? "quarter" : kind, p.year, p.period, JSON.stringify(picks.map((x) => x.id)), JSON.stringify(picks.map((x) => x.label)), slot.rate],
+    args: [email, userCardId, cardId, slot.key, kind, p.year, p.period, JSON.stringify(picks.map((x) => x.id)), JSON.stringify(picks.map((x) => x.label)), slot.rate],
   });
 }
 
-function toHistory(r: Row): ChoiceHistoryEntry {
+function toHistory(r: Row, annualKeys: Set<string>): ChoiceHistoryRow {
   const arr = (v: unknown): string[] => {
     try {
       const x = JSON.parse(String(v ?? "[]"));
@@ -245,15 +249,18 @@ function toHistory(r: Row): ChoiceHistoryEntry {
       return [];
     }
   };
-  const kind = (String(r.period_kind) === "month" ? "month" : "quarter") as PeriodKind;
+  const stored = String(r.period_kind);
+  // rows saved before annual picks got their own kind were filed as quarter 1: the catalog slot tells them apart
+  const kind: HistoryKind = stored === "year" || annualKeys.has(String(r.slot_key)) ? "year" : stored === "month" ? "month" : "quarter";
+  const year = Number(r.year);
   return {
     id: Number(r.id),
     user_card_id: Number(r.user_card_id),
     slot_key: String(r.slot_key),
     period_kind: kind,
-    year: Number(r.year),
+    year,
     period: Number(r.period),
-    label: periodLabel(kind, Number(r.year), Number(r.period)),
+    label: kind === "year" ? String(year) : periodLabel(kind, year, Number(r.period)),
     picks: arr(r.picks),
     labels: arr(r.labels),
     rate: Number(r.rate ?? 0),
@@ -262,13 +269,22 @@ function toHistory(r: Row): ChoiceHistoryEntry {
 }
 
 /** One wallet card's pick history, newest first. */
-export async function listChoiceHistory(email: string, userCardId: number): Promise<ChoiceHistoryEntry[]> {
+export async function listChoiceHistory(email: string, userCardId: number): Promise<ChoiceHistoryRow[]> {
   await initDb();
-  const res = await getDb().execute({
-    sql: "SELECT * FROM user_choice_history WHERE user_email=? AND user_card_id=? ORDER BY year DESC, period DESC, slot_key",
-    args: [email, userCardId],
-  });
-  return rowsOf<Row>(res).map(toHistory);
+  const db = getDb();
+  const [res, card] = await Promise.all([
+    db.execute({
+      sql: "SELECT * FROM user_choice_history WHERE user_email=? AND user_card_id=? ORDER BY year DESC, period DESC, slot_key",
+      args: [email, userCardId],
+    }),
+    db.execute({
+      sql: "SELECT c.bank, c.name FROM user_cards u JOIN cards c ON c.id=u.card_id WHERE u.id=? AND u.user_email=? LIMIT 1",
+      args: [userCardId, email],
+    }),
+  ]);
+  const c = rowsOf<Row>(card)[0];
+  const annualKeys = new Set(c ? getCardOptions(String(c.bank), String(c.name)).filter((s) => s.period === "annual").map((s) => s.key) : []);
+  return rowsOf<Row>(res).map((r) => toHistory(r, annualKeys));
 }
 
 /** cycle ids this user marked activated, keyed `${userCardId}:${cycleId}` -> date. */

@@ -3,7 +3,7 @@
 //   D date (many formats)  T/U amount  P payee  M memo  N number  ^ end of record
 // QIF lists money OUT as negative (bank and credit card alike), so signs are flipped by default.
 import { parseAmount } from "./txn-csv";
-import { MAX_FILE_BYTES, isValidDate, type ImportRow } from "./txn-types";
+import { MAX_FILE_BYTES, isValidDate, type ImportRow, type RowIssue } from "./txn-types";
 import type { SignMode } from "./txn-ofx";
 
 export type DateOrder = "auto" | "mdy" | "dmy";
@@ -13,6 +13,8 @@ export type QifResult = {
   rows: ImportRow[];
   skipped: number;
   reasons: string[];
+  /** one per skipped transaction ("transaction N" = its position in the file) */
+  issues: RowIssue[];
   /** date order used for ambiguous a/b/yy dates */
   dateOrder: "mdy" | "dmy";
   flipped: boolean;
@@ -71,7 +73,7 @@ const TX_TYPES = new Set(["bank", "ccard", "cash", "oth a", "oth l", "invst"]);
 type Rec = { d: string; t: string; p: string; m: string; section: string; account: string };
 
 export function parseQif(text: string, opts: { sign?: SignMode; dateOrder?: DateOrder } = {}): QifResult {
-  const base: QifResult = { ok: false, rows: [], skipped: 0, reasons: [], dateOrder: "mdy", flipped: true, truncated: false };
+  const base: QifResult = { ok: false, rows: [], skipped: 0, reasons: [], issues: [], dateOrder: "mdy", flipped: true, truncated: false };
   let src = String(text ?? "");
   if (src.length > MAX_FILE_BYTES) return { ...base, error: "File is larger than 5 MB." };
   if (src.charCodeAt(0) === 0xfeff) src = src.slice(1);
@@ -127,20 +129,25 @@ export function parseQif(text: string, opts: { sign?: SignMode; dateOrder?: Date
   const rows: ImportRow[] = [];
   const reasons: string[] = [];
   let skipped = 0;
-  const bad = (why: string) => { skipped++; if (reasons.length < 5 && !reasons.includes(why)) reasons.push(why); };
+  const issues: RowIssue[] = [];
+  const bad = (why: string, i: number, detail: string) => {
+    skipped++;
+    if (reasons.length < 5 && !reasons.includes(why)) reasons.push(why);
+    if (issues.length < 500) issues.push({ at: `transaction ${i + 1}`, reason: detail });
+  };
   recs.forEach((r, i) => {
     const posted_on = resolveDate(parts[i], order);
-    if (!posted_on) return bad("bad date");
+    if (!posted_on) return bad("bad date", i, r.d ? `date "${r.d.slice(0, 40)}" is not a recognised date` : "date is missing");
     const a = parseAmount(r.t);
-    if (!Number.isFinite(a) || Math.abs(a) >= 10_000_000) return bad("bad amount");
+    if (!Number.isFinite(a) || Math.abs(a) >= 10_000_000) return bad("bad amount", i, r.t ? `amount "${r.t.slice(0, 40)}" is not a number` : "amount is missing");
     const amount = Math.round((flip ? -a : a) * 100) / 100 + 0;
-    if (amount === 0) return bad("zero amount");
+    if (amount === 0) return bad("zero amount", i, "amount is zero");
     const merchant = (r.p || r.m).replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!merchant) return bad("no description");
+    if (!merchant) return bad("no description", i, "payee and memo are empty");
     const row: ImportRow = { posted_on, merchant, amount };
     if (r.p && r.m && r.m !== r.p) row.note = r.m.replace(/\s+/g, " ").trim().slice(0, 200);
     rows.push(row);
   });
-  if (!rows.length) return { ...base, error: recs.length ? `No usable transactions (${skipped} skipped: ${reasons.join(", ")}).` : "No transactions found in the file.", skipped, reasons, dateOrder: order, flipped: flip };
-  return { ok: true, rows, skipped, reasons, dateOrder: order, flipped: flip, truncated };
+  if (!rows.length) return { ...base, error: recs.length ? `No usable transactions (${skipped} skipped: ${reasons.join(", ")}).` : "No transactions found in the file.", skipped, reasons, issues, dateOrder: order, flipped: flip };
+  return { ok: true, rows, skipped, reasons, issues, dateOrder: order, flipped: flip, truncated };
 }

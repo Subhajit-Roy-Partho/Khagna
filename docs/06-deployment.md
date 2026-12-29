@@ -49,6 +49,11 @@ function duration at 60s, so the cron path deliberately stays small; full runs g
 through `POST /api/crawl` or the dashboard's “Run grocery crawl now” button, which
 requires sign-in).
 
+**`CRON_SECRET`** (set it in the Vercel project env, production): when set, `GET /api/crawl?run=1` needs
+`Authorization: Bearer <CRON_SECRET>` (Vercel cron sends it automatically) or an admin session. Anything else gets
+`401`/`403` before the crawler starts. When it is **not** set, the cron still works without a secret, but a new run is
+refused with `429` (and `Retry-After`) while a run started in the last 6 hours is recorded in `crawl_runs`.
+
 ## Authentication setup (required for any writes)
 
 Reads are public; every write (price corrections, comments, stores, cards,

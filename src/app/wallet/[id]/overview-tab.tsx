@@ -4,12 +4,13 @@ import { CreditCard, ExternalLink, Globe, Phone, Plus, ShieldAlert, Trash2 } fro
 import type { ChoiceSlot } from "@/lib/card-options";
 import { formatRate, isConditionalBenefit, rewardLabel } from "@/lib/card-match";
 import { HOLDER_TYPES, type UserBenefit, type WalletCard } from "@/lib/wallet-types";
+import { AUTOPAY_LABELS, CARD_KIND_LABELS, MOBILE_WALLET_LABELS, drawsOwnFunds, utilisation, type MobileWallet } from "@/lib/card-fields";
 import ChoiceEditor from "@/components/wallet/ChoiceEditor";
 import ConfirmDialog from "@/components/wallet/ConfirmDialog";
 import { BenefitSheet, categoryLabel, placeLabel } from "@/components/wallet/BenefitForm";
 import BonusSection from "./bonus-section";
 import CyclePanel from "@/components/cycles/CyclePanel";
-import { api, feeText, fmtDate, ordinal, telHref, todayISO, usd, webHref } from "@/components/wallet/wallet-utils";
+import { MONTHS, api, feeText, fmtDate, ordinal, telHref, todayISO, usd, webHref } from "@/components/wallet/wallet-utils";
 
 type Row = {
   key: string;
@@ -91,16 +92,29 @@ export default function OverviewTab({
   }
 
   const holder = HOLDER_TYPES.find((h) => h.id === card.holder_type);
+  const own = drawsOwnFunds(card.card_kind);
+  const util = utilisation(card);
   const facts: [string, string][] = [
     ["Role", holder?.label ?? card.holder_type],
     ...(card.holder_type !== "primary" && card.primary_holder ? [["Primary holder", card.primary_holder] as [string, string]] : []),
     ["Annual fee", feeText(card)],
     ...(card.annual_fee_override !== null && card.card ? [["Listed fee", usd(card.card.annual_fee)] as [string, string]] : []),
-    ...(card.credit_limit !== null ? [["Credit limit", usd(card.credit_limit)] as [string, string]] : []),
+    ...(card.card_kind && card.card_kind !== "credit" ? [["Card type", CARD_KIND_LABELS[card.card_kind]] as [string, string]] : []),
+    ...(card.is_business ? [["Business", "Yes"] as [string, string]] : []),
+    ...(card.virtual_card ? [["Virtual card number", "Yes"] as [string, string]] : []),
+    ...(card.mobile_wallets ? [["Mobile wallets", card.mobile_wallets.split(",").map((w) => MOBILE_WALLET_LABELS[w as MobileWallet] ?? w).join(", ")] as [string, string]] : []),
+    ...(card.credit_limit !== null && !own ? [["Credit limit", usd(card.credit_limit)] as [string, string]] : []),
     ...(card.balance !== null ? [["Balance", `${usd(card.balance)}${card.balance_as_of ? ` (as of ${fmtDate(card.balance_as_of)})` : ""}`] as [string, string]] : []),
-    ...(card.statement_day ? [["Statement", `${ordinal(card.statement_day)} of the month`] as [string, string]] : []),
-    ...(card.due_day ? [["Payment due", `${ordinal(card.due_day)} of the month`] as [string, string]] : []),
+    ...(util ? [["Utilisation", `${Math.round(util.pct)}% of limit`] as [string, string]] : []),
+    ...(card.statement_day && !own ? [["Statement", `${ordinal(card.statement_day)} of the month`] as [string, string]] : []),
+    ...(card.due_day && !own ? [["Payment due", `${ordinal(card.due_day)} of the month`] as [string, string]] : []),
+    ...(card.apr !== null && !own ? [["Purchase APR", `${card.apr}%`] as [string, string]] : []),
+    ...(card.promo_apr !== null && !own ? [["Promo APR", `${card.promo_apr}%${card.promo_apr_ends ? ` until ${fmtDate(card.promo_apr_ends)}` : ""}`] as [string, string]] : []),
+    ...(card.autopay && card.autopay !== "none" && !own ? [["Autopay", AUTOPAY_LABELS[card.autopay]] as [string, string]] : []),
+    ...(card.foreign_fee_pct !== null ? [["Foreign transaction fee", `${card.foreign_fee_pct}%`] as [string, string]] : []),
+    ...(card.annual_fee_day ? [["Annual fee day", `${ordinal(card.annual_fee_day)} of ${card.fee_month ? MONTHS[card.fee_month - 1] : "the fee month"}`] as [string, string]] : []),
     ...(card.opened_on ? [["Opened", fmtDate(card.opened_on)] as [string, string]] : []),
+    ...(card.closed_on ? [["Closed", fmtDate(card.closed_on)] as [string, string]] : []),
   ];
 
   return (
@@ -127,6 +141,9 @@ export default function OverviewTab({
               </div>
             ))}
           </dl>
+          {util?.warning && (
+            <p role="status" className={`notice text-[13px] ${util.level === "high" ? "notice-error" : "notice-info"}`}>{util.warning}</p>
+          )}
           {contacts.length > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {contacts.map(({ label, href, Icon, ext }) => (

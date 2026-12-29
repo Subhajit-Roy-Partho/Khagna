@@ -8,6 +8,13 @@ import { ValidationError, errorResponse, parseOffer } from "@/lib/wallet-validat
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
+/** The body must be a JSON object; anything else is a 400 with a plain message (never a TypeError on null). */
+async function bodyObject(req: NextRequest): Promise<Record<string, unknown>> {
+  const v = await req.json().catch(() => null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new ValidationError("The request body must be a JSON object.");
+  return v as Record<string, unknown>;
+}
+
 async function own(ctx: Ctx, email: string) {
   const id = Number((await ctx.params).id);
   return Number.isInteger(id) && id > 0 ? { id, card: await getUserCard(email, id) } : { id, card: null };
@@ -71,7 +78,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!card) return notFound();
     const n = Number(((await getDb().execute({ sql: "SELECT COUNT(*) n FROM user_card_offers WHERE user_card_id=?", args: [id] })).rows[0] as unknown as { n: number }).n);
     if (n >= 200) throw new ValidationError("Too many offers on this card.");
-    const f = parseOffer((await req.json().catch(() => ({}))) as Record<string, unknown>, false);
+    const f = parseOffer(await bodyObject(req), false);
     const r = await getDb().execute({
       sql: "INSERT INTO user_card_offers (user_card_id, title, kind, amount, cadence, expires_on, notes, merchant, activation_required, activated, activated_on, share) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
       args: [id, f.title, f.kind, f.amount, f.cadence, f.expires_on, f.notes, f.merchant, f.activation_required, f.activated, f.activated_on ?? "", f.share],
@@ -90,7 +97,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if ("error" in auth) return auth.error;
     const { id, card } = await own(ctx, auth.user.email);
     if (!card) return notFound();
-    const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = await bodyObject(req);
     const oid = Number(b.offer_id);
     if (!Number.isInteger(oid) || oid <= 0) throw new ValidationError("offer_id required.");
     const f: Record<string, string | number> = parseOffer(b, true);

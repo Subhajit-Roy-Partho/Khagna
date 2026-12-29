@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ClipboardList, CreditCard, Eye, MessageSquare, Play, RefreshCw, ShoppingCart, Store } from "lucide-react";
 
 function tagBadge(tag: string) {
@@ -23,7 +24,7 @@ export default function DashboardPage() {
   const { data: session } = useSession();
   const router = useRouter();
   const authed = !!session?.user;
-  const [data, setData] = useState<{ corrections: Record<string, unknown>[]; comments: Record<string, unknown>[] }>({ corrections: [], comments: [] });
+  const [data, setData] = useState<{ corrections: Record<string, unknown>[]; comments: Record<string, unknown>[]; signedIn?: boolean }>({ corrections: [], comments: [] });
   const [comment, setComment] = useState({ store_id: "", item_id: "", text: "", tag: "info" });
   const [storeForm, setStoreForm] = useState({ name: "", city: "Tempe", address: "", lat: "", lng: "", is_online: false });
   const [msg, setMsg] = useState("");
@@ -264,7 +265,15 @@ export default function DashboardPage() {
                 </div>
               </li>
             ))}
-            {data.corrections.length === 0 && <li className="py-3 text-sm text-ink-mute">None yet.</li>}
+            {data.corrections.length === 0 && (
+              <li className="py-3 text-sm text-ink-mute">
+                {authed || data.signedIn ? "None yet." : (
+                  <>
+                    <Link href="/signin" className="font-medium text-brand-strong underline underline-offset-2">Sign in</Link> to see the corrections log.
+                  </>
+                )}
+              </li>
+            )}
           </ul>
         </section>
 

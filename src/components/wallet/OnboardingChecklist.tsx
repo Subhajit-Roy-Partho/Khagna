@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import type { WalletCard } from "@/lib/wallet-types";
+import { drawsOwnFunds } from "@/lib/card-fields";
 import { on, type Extra } from "@/components/extras/types";
 
 const DISMISS_KEY = "khagna:onboardingDismissed";
@@ -33,7 +34,7 @@ export function buildChecklist(cards: WalletCard[], extras: Extra[] | null, txnM
   const card = (c: WalletCard | undefined, tab: string) => (c ? `/wallet/${c.id}#${tab}` : undefined);
   const noCards = "Add a card first.";
 
-  const feeMissing = active.filter((c) => (c.effective_fee > 0 && !c.fee_month) || !c.due_day);
+  const feeMissing = active.filter((c) => (c.effective_fee > 0 && !c.fee_month) || (!c.due_day && !drawsOwnFunds(c.card_kind)));
   const openedMissing = active.filter((c) => !c.opened_on);
   const hasBonus = cards.some((c) => !!c.bonus);
   // a catalog card with a current offer is the best one to start tracking

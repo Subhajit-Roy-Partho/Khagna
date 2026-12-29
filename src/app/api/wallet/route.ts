@@ -3,11 +3,19 @@ import { getDb, initDb } from "@/lib/db";
 import { requireUser } from "@/lib/require-user";
 import { listWalletCards, openOfferValue, summarizeWallet, withBonusDefaults } from "@/lib/wallet-server";
 import {
-  ValidationError, errorResponse, nullableNum, parseBenefit, parseUserCardFields, requiredStr, str,
+  ValidationError, assertCardDates, errorResponse, nullableNum, parseBenefit, parseUserCardFields, requiredStr, str,
 } from "@/lib/wallet-validate";
+import { posInt } from "@/lib/reporter";
 
 export const dynamic = "force-dynamic";
 const MAX_CARDS = 100;
+
+/** The body must be a JSON object; anything else is a 400 with a plain message (never a TypeError on null). */
+async function bodyObject(req: NextRequest): Promise<Record<string, unknown>> {
+  const v = await req.json().catch(() => null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new ValidationError("The request body must be a JSON object.");
+  return v as Record<string, unknown>;
+}
 
 // GET /api/wallet -> the caller's cards + summary
 export async function GET(req: NextRequest) {
@@ -28,7 +36,7 @@ export async function POST(req: NextRequest) {
     if ("error" in auth) return auth.error;
     await initDb();
     const db = getDb();
-    const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = await bodyObject(req);
     const email = auth.user.email;
 
     const count = Number(
@@ -37,10 +45,12 @@ export async function POST(req: NextRequest) {
     if (count >= MAX_CARDS) throw new ValidationError(`A wallet can hold ${MAX_CARDS} cards.`);
 
     const fields = parseUserCardFields(b, false);
+    assertCardDates(fields.opened_on as string, fields.closed_on as string);
     let cardId: number | null = null;
     const customBenefits: ReturnType<typeof parseBenefit>[] = [];
     if (b.card_id !== undefined && b.card_id !== null) {
-      cardId = Number(b.card_id);
+      cardId = posInt(b.card_id);
+      if (cardId === null) throw new ValidationError("card_id must be a positive whole number.");
       const exists = (await db.execute({ sql: "SELECT id FROM cards WHERE id=? LIMIT 1", args: [cardId] })).rows[0];
       if (!exists) throw new ValidationError("That card is not in the catalog.");
     } else if (b.custom && typeof b.custom === "object") {
@@ -83,7 +93,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const auth = await requireUser();
     if ("error" in auth) return auth.error;
-    const b = (await req.json().catch(() => ({}))) as { confirm?: string };
+    const b = ((await req.json().catch(() => null)) ?? {}) as { confirm?: string };
     if (b.confirm !== "DELETE") throw new ValidationError('Send {"confirm":"DELETE"} to erase all wallet data.');
     await initDb();
     const email = auth.user.email;
@@ -92,6 +102,8 @@ export async function DELETE(req: NextRequest) {
       [
         { sql: `DELETE FROM user_card_benefits WHERE user_card_id IN (${ids})`, args: [email] },
         { sql: `DELETE FROM user_card_offers WHERE user_card_id IN (${ids})`, args: [email] },
+        { sql: "DELETE FROM user_choice_history WHERE user_email=?", args: [email] },
+        { sql: "DELETE FROM user_cycle_activations WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM txn_label_links WHERE label_id IN (SELECT id FROM txn_labels WHERE user_email=?) OR txn_id IN (SELECT id FROM card_transactions WHERE user_email=?)", args: [email, email] },
         { sql: "DELETE FROM txn_labels WHERE user_email=?", args: [email] },
         { sql: "DELETE FROM txn_rules WHERE user_email=?", args: [email] },

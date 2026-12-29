@@ -1,5 +1,7 @@
 // Input validation for wallet routes. Throws ValidationError (-> HTTP 400).
 import { CATEGORY_IDS, PLACE_IDS, HOLDER_TYPES } from "./wallet-types";
+import { isRealDate } from "./deadlines";
+import { AUTOPAY_MODES, CARD_KINDS, MOBILE_WALLETS } from "./card-fields";
 
 export class ValidationError extends Error {}
 
@@ -34,10 +36,11 @@ export function nullableInt(v: unknown, label: string, min: number, max: number)
   return n === null ? null : Math.round(n);
 }
 
+/** YYYY-MM-DD, and a real day: 2027-02-30 is rejected (same rule as the import path). Not truncated: "2027-02-300" is an error. */
 export function dateStr(v: unknown, label: string): string {
-  const s = str(v, 10);
+  const s = str(v, 64);
   if (!s) return "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s))) bad(`${label} must be YYYY-MM-DD.`);
+  if (!isRealDate(s)) bad(`${label} must be a real calendar date (YYYY-MM-DD).`);
   return s;
 }
 
@@ -110,10 +113,50 @@ export function parseUserCardFields(b: Record<string, unknown>, partial: boolean
   take("bonus_spent", () => nullableNum(b.bonus_spent, "Bonus spent", 0, 10_000_000));
   take("bonus_done", () => (b.bonus_done === true || b.bonus_done === 1 || b.bonus_done === "1" || b.bonus_done === "true" ? 1 : 0));
   take("bonus_skipped", () => (b.bonus_skipped === true || b.bonus_skipped === 1 || b.bonus_skipped === "1" || b.bonus_skipped === "true" ? 1 : 0));
+  take("card_kind", () => oneOf(orDefault(b.card_kind, "credit"), CARD_KINDS, "Card type"));
+  take("is_business", () => strictFlag(b.is_business, "Business card"));
+  take("virtual_card", () => strictFlag(b.virtual_card, "Virtual card"));
+  take("mobile_wallets", () => walletList(b.mobile_wallets));
+  take("apr", () => nullableNum(b.apr, "APR", 0, 100));
+  take("promo_apr", () => nullableNum(b.promo_apr, "Promo APR", 0, 100));
+  take("promo_apr_ends", () => dateStr(b.promo_apr_ends, "Promo APR end date"));
+  take("autopay", () => oneOf(orDefault(b.autopay, "none"), AUTOPAY_MODES, "Autopay"));
+  take("foreign_fee_pct", () => nullableNum(b.foreign_fee_pct, "Foreign transaction fee", 0, 10));
+  take("closed_on", () => dateStr(b.closed_on, "Closed date"));
+  take("annual_fee_day", () => nullableInt(b.annual_fee_day, "Annual fee day", 1, 31));
   if (has("custom_name")) out.custom_name = noCardNumber(str(b.custom_name, 80), "Name");
   if (has("custom_bank")) out.custom_bank = str(b.custom_bank, 80);
   if (has("custom_fee")) out.custom_fee = num(b.custom_fee, "Annual fee", 0, 5000);
   return out;
+}
+
+const orDefault = (v: unknown, d: string): string => (v === undefined || v === null || v === "" ? d : String(v));
+
+/** A true/false field: true, false, 1, 0, "1", "0", "true", "false" (or missing = false). Anything else is a 400. */
+export function strictFlag(v: unknown, label: string): 0 | 1 {
+  if (v === undefined || v === null || v === "") return 0;
+  if (v === true || v === 1 || v === "1" || v === "true") return 1;
+  if (v === false || v === 0 || v === "0" || v === "false") return 0;
+  return bad(`${label} must be true or false.`);
+}
+
+/** Mobile wallets: an array or a comma list of apple, google, samsung, paypal. Stored as a comma list in canonical order. */
+export function walletList(v: unknown): string {
+  if (v === undefined || v === null || v === "") return "";
+  const parts = Array.isArray(v) ? v : String(v).split(",");
+  const ids = new Set<string>();
+  for (const p of parts) {
+    const id = String(p ?? "").trim().toLowerCase();
+    if (!id) continue;
+    if (!(MOBILE_WALLETS as readonly string[]).includes(id)) bad(`Mobile wallet must be one of: ${MOBILE_WALLETS.join(", ")}.`);
+    ids.add(id);
+  }
+  return MOBILE_WALLETS.filter((w) => ids.has(w)).join(",");
+}
+
+/** Closed on must not be before opened on. Either date may be "" (unknown): then nothing to check. */
+export function assertCardDates(openedOn: string | null | undefined, closedOn: string | null | undefined): void {
+  if (openedOn && closedOn && closedOn < openedOn) bad("Closed on cannot be before Opened on.");
 }
 
 export type BenefitInput = {

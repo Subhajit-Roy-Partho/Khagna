@@ -1,6 +1,6 @@
 // Minimal RFC 5545 calendar export for deadlines: all-day events with a reminder 3 days before.
 // Contains only titles the user already sees in the app (no card numbers, no balances).
-import type { Deadline } from "./deadlines";
+import { isRealDate, type Deadline } from "./deadlines";
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
@@ -30,6 +30,7 @@ export function buildIcs(deadlines: Deadline[], stamp = new Date()): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Khagna//Wallet deadlines//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Khagna wallet deadlines"];
   for (const d of deadlines) {
     if (d.daysLeft < 0) continue; // do not add the past to a calendar
+    if (!isRealDate(d.date)) continue; // never write an impossible day such as 2027-02-30 into DTSTART
     lines.push(
       "BEGIN:VEVENT",
       `UID:khagna-${d.id}-${compact(d.date)}@khagna.app`,

@@ -11,7 +11,7 @@ Dynamic route params are Promises in this Next.js version: `{ params }: { params
 | Method + path | Body / query | Returns |
 |---|---|---|
 | `GET /api/wallet` | | `{ok, cards: WalletCard[], summary: WalletSummary}` |
-| `POST /api/wallet` | `{card_id?} or {custom:{name,bank,annual_fee,benefits?:[{category,merchant_place,reward_rate,reward_type,cap,description}]}}` plus optional `nickname,last4,holder_type,primary_holder,annual_fee_override(number\|null),fee_month,opened_on,credit_limit,statement_day,due_day,balance,balance_as_of,status,notes` | `{ok,id}` |
+| `POST /api/wallet` | `{card_id?} or {custom:{name,bank,annual_fee,benefits?:[{category,merchant_place,reward_rate,reward_type,cap,description}]}}` plus optional `nickname,last4,holder_type,primary_holder,annual_fee_override(number\|null),fee_month,opened_on,credit_limit,statement_day,due_day,balance,balance_as_of,status,notes,card_kind,is_business,virtual_card,mobile_wallets,apr,promo_apr,promo_apr_ends,autopay,foreign_fee_pct,closed_on,annual_fee_day` (new fields: docs/15 "Card kind and terms"; invalid values are a 400) | `{ok,id}` |
 | `GET /api/wallet/[id]` | | `{ok, card: WalletCard, slots: ChoiceSlot[]}` (slots from `src/lib/card-options.ts`) |
 | `PATCH /api/wallet/[id]` | any subset of the optional fields above (+`custom_name,custom_bank,custom_fee` for custom cards) | `{ok}` |
 | `DELETE /api/wallet/[id]` | | `{ok}` (also deletes its benefits, offers, transactions) |

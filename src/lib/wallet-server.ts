@@ -1,7 +1,8 @@
 // Server-side wallet queries. EVERY function takes the signed-in user's
 // lower-cased email and scopes by it, so one user can never read or write
 // another user's cards. API routes must call requireUser() and pass user.email.
-import { bonusProgress, withBonusDeadlineDefault } from "./signup-bonus";
+import { bonusProgress, bonusSpendQuery, withBonusDeadlineDefault } from "./signup-bonus";
+import { lenientToday } from "./wallet-engine";
 import { getDb, initDb } from "./db";
 import type { BenefitRow, CardRow } from "./card-match";
 import type { UserCard, UserBenefit, WalletCard, WalletSummary } from "./wallet-types";
@@ -43,6 +44,17 @@ function toUserCard(r: Row): UserCard {
     bonus_spent: n(r.bonus_spent),
     bonus_done: Number(r.bonus_done ?? 0) ? 1 : 0,
     bonus_skipped: Number(r.bonus_skipped ?? 0) ? 1 : 0,
+    card_kind: (String(r.card_kind || "credit") as UserCard["card_kind"]),
+    is_business: Number(r.is_business ?? 0) ? 1 : 0,
+    virtual_card: Number(r.virtual_card ?? 0) ? 1 : 0,
+    mobile_wallets: String(r.mobile_wallets ?? ""),
+    apr: n(r.apr),
+    promo_apr: n(r.promo_apr),
+    promo_apr_ends: String(r.promo_apr_ends ?? ""),
+    autopay: (String(r.autopay || "none") as UserCard["autopay"]),
+    foreign_fee_pct: n(r.foreign_fee_pct),
+    closed_on: String(r.closed_on ?? ""),
+    annual_fee_day: n(r.annual_fee_day),
     created_at: String(r.created_at ?? ""),
     updated_at: String(r.updated_at ?? ""),
   };
@@ -55,7 +67,11 @@ export async function getUserCard(email: string, id: number): Promise<UserCard |
   return r ? toUserCard(r as unknown as Row) : null;
 }
 
-export async function listWalletCards(email: string): Promise<WalletCard[]> {
+/**
+ * Every card of the user. `todayIso` = the holder's calendar date when the caller has it (see clientOrLenientToday);
+ * otherwise lenientToday() is used, which never ends a bonus or a cycle early.
+ */
+export async function listWalletCards(email: string, todayIso?: string): Promise<WalletCard[]> {
   await initDb();
   const db = getDb();
   const ucs = asRows<Row>(await db.execute({ sql: "SELECT * FROM user_cards WHERE user_email=? ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, id", args: [email] })).map(toUserCard);
@@ -76,19 +92,15 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
     db
       .execute({ sql: `SELECT user_card_id, COUNT(*) n FROM user_card_offers WHERE user_card_id IN (${ph(ucIds.length)}) AND ${OPEN_OFFER_SQL} GROUP BY user_card_id`, args: ucIds })
       .then((r) => asRows<{ user_card_id: number; n: number }>(r)),
-    // purchases since opening, used for sign-up bonus progress when the holder gives no manual figure
-    db
-      .execute({
-        sql: "SELECT t.user_card_id, SUM(t.amount) s FROM card_transactions t JOIN user_cards u ON u.id=t.user_card_id WHERE u.user_email=? AND t.amount>0 AND COALESCE(t.excluded,0)=0 AND (u.opened_on='' OR t.posted_on>=u.opened_on) AND (u.bonus_deadline='' OR u.bonus_deadline IS NULL OR t.posted_on<=u.bonus_deadline) GROUP BY t.user_card_id",
-        args: [email],
-      })
-      .then((r) => asRows<{ user_card_id: number; s: number }>(r)),
+    // net spend (purchases minus refunds, excluded rows and payments/fees/interest left out) inside the bonus window,
+    // used for sign-up bonus progress when the holder gives no manual figure. See bonusSpendQuery.
+    db.execute(bonusSpendQuery(email)).then((r) => asRows<{ user_card_id: number; s: number }>(r)),
   ]);
 
   // bonus-category calendar (rotating 5% cards): live categories replace the vague "rotating" row
   const [cycleList, activations] = await Promise.all([listCycles(catalogIds), activationMap(email, ucIds)]);
   const cyclesByCard = groupByCard(cycleList);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso && /^\d{4}-\d{2}-\d{2}$/.test(todayIso) ? todayIso : lenientToday();
 
   return ucs.map((u) => {
     const card = cards.find((c) => Number(c.id) === u.card_id) ?? null;
@@ -114,13 +126,13 @@ export async function listWalletCards(email: string): Promise<WalletCard[]> {
         : null,
       user_benefits: ubens.filter((b) => Number(b.user_card_id) === u.id),
       open_offers: Number(offers.find((o) => Number(o.user_card_id) === u.id)?.n ?? 0),
-      bonus: bonusProgress(u, card, Number(spentRows.find((x) => Number(x.user_card_id) === u.id)?.s ?? 0)),
+      bonus: bonusProgress(u, card, Math.max(0, Number(spentRows.find((x) => Number(x.user_card_id) === u.id)?.s ?? 0)), today),
     };
   });
 }
 
-export async function getWalletCard(email: string, id: number): Promise<WalletCard | null> {
-  return (await listWalletCards(email)).find((c) => c.id === id) ?? null;
+export async function getWalletCard(email: string, id: number, todayIso?: string): Promise<WalletCard | null> {
+  return (await listWalletCards(email, todayIso)).find((c) => c.id === id) ?? null;
 }
 
 export function summarizeWallet(cards: WalletCard[], offerValue = 0): WalletSummary {

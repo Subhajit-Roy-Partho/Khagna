@@ -2,7 +2,7 @@
 // rows leave the device. Linear-time tokenizer (indexOf scanning, no backtracking regexes, no eval, no DOM
 // parser), file size capped, credentials blocks are skipped before anything is kept, and only the last four
 // digits of an account number are ever retained.
-import { MAX_FILE_BYTES, isValidDate, last4Digits, type ImportRow } from "./txn-types";
+import { MAX_FILE_BYTES, isValidDate, last4Digits, type ImportRow, type RowIssue } from "./txn-types";
 
 export type SignMode = "auto" | "flip" | "keep";
 export type OfxAccount = { last4: string; kind: "credit" | "bank" | "unknown"; rows: number };
@@ -13,6 +13,8 @@ export type OfxResult = {
   /** statement lines that could not be used (bad date, amount or no description) */
   skipped: number;
   reasons: string[];
+  /** one per skipped transaction ("transaction N" = its position among the STMTTRN blocks) */
+  issues: RowIssue[];
   accounts: OfxAccount[];
   /** true when TRNAMT signs were negated (OFX lists money out as negative; Khagna wants purchases positive) */
   flipped: boolean;
@@ -123,7 +125,7 @@ export function looksLikeOfx(text: string): boolean {
 type RawTxn = { type: string; date: string; amt: string; fitid: string; name: string; memo: string; acct: string; kind: OfxAccount["kind"] };
 
 export function parseOfx(text: string, opts: { sign?: SignMode } = {}): OfxResult {
-  const empty: OfxResult = { ok: false, rows: [], skipped: 0, reasons: [], accounts: [], flipped: false, strippedCredentials: 0, truncated: false };
+  const empty: OfxResult = { ok: false, rows: [], skipped: 0, reasons: [], issues: [], accounts: [], flipped: false, strippedCredentials: 0, truncated: false };
   const src = String(text ?? "");
   if (src.length > MAX_FILE_BYTES) return { ...empty, error: "File is larger than 5 MB." };
   const m = /<OFX[\s>]/i.exec(src);
@@ -199,16 +201,21 @@ export function parseOfx(text: string, opts: { sign?: SignMode } = {}): OfxResul
   const reasons: string[] = [];
   const byAcct = new Map<string, OfxAccount>();
   let skipped = 0;
-  const bad = (why: string) => { skipped++; if (reasons.length < 5 && !reasons.includes(why)) reasons.push(why); };
-  for (const r of raws) {
+  const issues: RowIssue[] = [];
+  const bad = (why: string, n: number, detail: string) => {
+    skipped++;
+    if (reasons.length < 5 && !reasons.includes(why)) reasons.push(why);
+    if (issues.length < 500) issues.push({ at: `transaction ${n + 1}`, reason: detail });
+  };
+  for (const [n, r] of raws.entries()) {
     const posted_on = parseOfxDate(r.date);
-    if (!posted_on) { bad("bad date"); continue; }
+    if (!posted_on) { bad("bad date", n, r.date ? `date "${r.date.slice(0, 40)}" is not a recognised date` : "date is missing"); continue; }
     const a = parseOfxAmount(r.amt);
-    if (!Number.isFinite(a) || Math.abs(a) >= 10_000_000) { bad("bad amount"); continue; }
+    if (!Number.isFinite(a) || Math.abs(a) >= 10_000_000) { bad("bad amount", n, r.amt ? `amount "${r.amt.slice(0, 40)}" is not a number` : "amount is missing"); continue; }
     const amount = Math.round((flip ? -a : a) * 100) / 100 + 0; // + 0 turns -0 into 0
-    if (amount === 0) { bad("zero amount"); continue; }
+    if (amount === 0) { bad("zero amount", n, "amount is zero"); continue; }
     const merchant = (r.name || r.memo).replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!merchant) { bad("no description"); continue; }
+    if (!merchant) { bad("no description", n, "name and memo are empty"); continue; }
     const row: ImportRow = { posted_on, merchant, amount };
     if (r.name && r.memo && r.memo !== r.name) row.note = r.memo.slice(0, 200);
     if (r.fitid) row.external_id = r.fitid.slice(0, 100);
@@ -219,6 +226,6 @@ export function parseOfx(text: string, opts: { sign?: SignMode } = {}): OfxResul
     acc.rows++;
     byAcct.set(key, acc);
   }
-  if (!rows.length) return { ...empty, error: raws.length ? `No usable transactions (${skipped} skipped: ${reasons.join(", ")}).` : "No transactions (STMTTRN) found in the file.", skipped, reasons, strippedCredentials };
-  return { ok: true, rows, skipped, reasons, accounts: [...byAcct.values()], flipped: flip, strippedCredentials, truncated };
+  if (!rows.length) return { ...empty, error: raws.length ? `No usable transactions (${skipped} skipped: ${reasons.join(", ")}).` : "No transactions (STMTTRN) found in the file.", skipped, reasons, issues, strippedCredentials };
+  return { ok: true, rows, skipped, reasons, issues, accounts: [...byAcct.values()], flipped: flip, strippedCredentials, truncated };
 }

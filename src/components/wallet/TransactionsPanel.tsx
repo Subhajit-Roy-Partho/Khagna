@@ -4,6 +4,9 @@ import Link from "next/link";
 import { AlertTriangle, Check, ExternalLink, FileUp, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/card-match";
 import { analyzeCsv, toTransactions, type CsvFormat, type CsvMapping } from "@/lib/txn-csv";
+import type { RowIssue } from "@/lib/txn-types";
+import AmountField, { parseAmountInput, type AmountKind } from "@/components/transactions/AmountField";
+import SkippedRows from "@/components/transactions/SkippedRows";
 import type { Txn } from "@/lib/wallet-types";
 import { api } from "./wallet-utils";
 
@@ -40,7 +43,7 @@ function Amount({ value }: { value: number }) {
 
 type Loaded = { key: string; rows: Txn[]; total: number; sum: number };
 type Failed = { key: string; message: string };
-type ImportState = { fileName: string; headers: string[]; rows: string[][]; mapping: CsvMapping; flip: boolean; format: CsvFormat };
+type ImportState = { fileName: string; headers: string[]; rows: string[][]; lines: number[]; mapping: CsvMapping; flip: boolean; format: CsvFormat };
 
 export default function TransactionsPanel({ cardId, cardName }: Props) {
   const [month, setMonth] = useState(thisMonth());
@@ -283,6 +286,7 @@ export default function TransactionsPanel({ cardId, cardName }: Props) {
 function AddForm({ cardId, onDone, onError }: { cardId: number; onDone: (msg: string) => void; onError: (msg: string) => void }) {
   const [date, setDate] = useState(todayISO());
   const [merchant, setMerchant] = useState("");
+  const [kind, setKind] = useState<AmountKind>("purchase");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
@@ -293,18 +297,18 @@ function AddForm({ cardId, onDone, onError }: { cardId: number; onDone: (msg: st
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    const amt = Number(amount);
     if (!date) return setErr("Pick a date.");
     if (!merchant.trim()) return setErr("Enter the merchant.");
-    if (!amount.trim() || !Number.isFinite(amt) || amt === 0) return setErr("Enter a non-zero amount.");
+    const money = parseAmountInput(kind, amount);
+    if (!money.ok) return setErr(money.error);
     setBusy(true);
-    const row: Record<string, unknown> = { posted_on: date, merchant: merchant.trim(), amount: amt };
+    const row: Record<string, unknown> = { posted_on: date, merchant: merchant.trim(), amount: money.value };
     if (category) row.category = category;
     if (note.trim()) row.note = note.trim();
     const r = await api<{ added: number; skipped: number }>(`/api/wallet/${cardId}/transactions`, { method: "POST", body: { transactions: [row], source: "manual" } });
     setBusy(false);
     if (!r.ok) { setErr(r.error); onError(r.error); return; }
-    setMerchant(""); setAmount(""); setNote("");
+    setMerchant(""); setAmount(""); setNote(""); setKind("purchase");
     onDone("Transaction added.");
   }
 
@@ -319,11 +323,7 @@ function AddForm({ cardId, onDone, onError }: { cardId: number; onDone: (msg: st
           <label className="field-label" htmlFor={`${id}-merchant`}>Merchant</label>
           <input id={`${id}-merchant`} className="input w-full" value={merchant} maxLength={200} onChange={(e) => setMerchant(e.target.value)} placeholder="Costco" required />
         </div>
-        <div>
-          <label className="field-label" htmlFor={`${id}-amount`}>Amount</label>
-          <input id={`${id}-amount`} type="number" inputMode="decimal" step="0.01" className="input w-full" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="84.00" required />
-          <p className="mt-1 text-xs text-ink-mute">Use a negative amount for a refund.</p>
-        </div>
+        <AmountField idBase={id} kind={kind} onKind={setKind} amount={amount} onAmount={setAmount} />
         <div>
           <label className="field-label" htmlFor={`${id}-cat`}>Category</label>
           <select id={`${id}-cat`} className="input w-full" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -352,7 +352,7 @@ function ImportFlow({ cardId, onDone, onClose }: { cardId: number; onDone: (msg:
   const fileRef = useRef<HTMLInputElement>(null);
   const id = `txn-imp-${cardId}`;
 
-  const converted = useMemo(() => (imp ? toTransactions(imp.rows, imp.mapping, imp.flip) : null), [imp]);
+  const converted = useMemo(() => (imp ? toTransactions(imp.rows, imp.mapping, imp.flip, imp.lines) : null), [imp]);
   const preview = useMemo(() => (imp ? toTransactions(imp.rows.slice(0, 5), imp.mapping, imp.flip).transactions : []), [imp]);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -363,7 +363,7 @@ function ImportFlow({ cardId, onDone, onClose }: { cardId: number; onDone: (msg:
     try {
       const a = analyzeCsv(await f.text());
       if (!a.rows.length) { setErr("No data rows found in that file."); setImp(null); return; }
-      setImp({ fileName: f.name, headers: a.headers, rows: a.rows, mapping: a.format.mapping, flip: a.format.flipSign, format: a.format });
+      setImp({ fileName: f.name, headers: a.headers, rows: a.rows, lines: a.lines, mapping: a.format.mapping, flip: a.format.flipSign, format: a.format });
     } catch {
       setErr("Could not read that file.");
     }
@@ -457,6 +457,7 @@ function ImportFlow({ cardId, onDone, onClose }: { cardId: number; onDone: (msg:
             {converted.skipped > 0 && `, ${converted.skipped} rows skipped (bad date or amount)`}.
             {progress && <span className="ml-2 text-ink-mute">{progress}</span>}
           </p>
+          <SkippedRows issues={converted.issues as RowIssue[]} skipped={converted.skipped} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={busy || converted.transactions.length === 0} onClick={confirm}>
               {busy ? "Importing..." : `Import ${converted.transactions.length} transactions`}

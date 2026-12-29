@@ -6,6 +6,7 @@ import { choiceToBenefits, getCardOptions } from "@/lib/card-options";
 import { ValidationError, dateStr, errorResponse } from "@/lib/wallet-validate";
 import { listChoiceHistory, recordChoice } from "@/lib/cycles-server";
 import { periodBounds, periodOf } from "@/lib/cycles";
+import { clientOrLenientToday } from "@/lib/wallet-engine";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +24,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 }
 
-// PUT /api/wallet/[id]/choices {slot_key, picks: string[], valid_to?}
-// Monthly and quarterly picks default to the end of the current month / quarter when valid_to is omitted,
-// and every save is also filed in the pick history (docs/24).
+// PUT /api/wallet/[id]/choices {slot_key, picks: string[], valid_to?, today?}
+// Monthly and quarterly picks default to the end of the current month / quarter when valid_to is omitted.
+// `today` (optional, YYYY-MM-DD) is the holder's own calendar date; without it the lenient UTC day is used
+// (clientOrLenientToday), so a holder east or west of UTC is not filed under the wrong period.
+// Every save is also filed in the pick history (docs/24).
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireUser(req, "wallet:write");
@@ -35,14 +38,14 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     if (!w) return NextResponse.json({ ok: false, error: "Card not found." }, { status: 404 });
     if (!w.card) throw new ValidationError("Custom cards have no preset options. Add a custom benefit instead.");
 
-    const b = (await req.json().catch(() => ({}))) as { slot_key?: string; picks?: unknown; valid_to?: unknown };
+    const b = (await req.json().catch(() => ({}))) as { slot_key?: string; picks?: unknown; valid_to?: unknown; today?: unknown };
     const slot = getCardOptions(w.card.bank, w.card.name).find((s) => s.key === b.slot_key);
     if (!slot) throw new ValidationError("Unknown option group for this card.");
     const picks = Array.isArray(b.picks) ? b.picks.map(String) : [];
     const valid = new Set(slot.options.map((o) => o.id));
     if (picks.some((p) => !valid.has(p))) throw new ValidationError("One of the picks is not an option of this card.");
     if (new Set(picks).size > slot.picks) throw new ValidationError(`Pick at most ${slot.picks}.`);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clientOrLenientToday(b.today);
     let validTo = dateStr(b.valid_to, "Valid until");
     if (!validTo && picks.length && (slot.period === "monthly" || slot.period === "quarterly")) {
       const kind = slot.period === "monthly" ? "month" : "quarter";
@@ -67,7 +70,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
       slot.options.filter((o) => picks.includes(o.id)).map((o) => ({ id: o.id, label: o.label })),
       today
     );
-    const fresh = await getWalletCard(auth.user.email, id);
+    const fresh = await getWalletCard(auth.user.email, id, today);
     return NextResponse.json({ ok: true, benefits: fresh?.user_benefits ?? [] });
   } catch (e) {
     return errorResponse(e);

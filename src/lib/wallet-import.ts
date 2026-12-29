@@ -12,7 +12,7 @@ import { listWalletCards } from "./wallet-server";
 import { withBonusDeadlineDefault } from "./signup-bonus";
 import type { UserCard } from "./wallet-types";
 import {
-  ValidationError, dateStr, nullableNum, noCardNumber, parseBenefit, parseOffer, parseUserCardFields, requiredStr, str,
+  ValidationError, assertCardDates, dateStr, nullableNum, noCardNumber, parseBenefit, parseOffer, parseUserCardFields, requiredStr, str,
   type BenefitInput,
 } from "./wallet-validate";
 
@@ -163,8 +163,10 @@ const TOP_KEYS = new Set(["khagna_wallet", "cards", "exported_at", "generated_by
 const CARD_KEYS = new Set([
   "card", "custom", "holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit",
   "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", "choices", "benefits", "offers", "signup_bonus",
+  "card_kind", "is_business", "virtual_card", "mobile_wallets", "apr", "promo_apr", "promo_apr_ends", "autopay", "foreign_fee_pct", "closed_on", "annual_fee_day",
 ]);
-const CARD_SCALARS = ["holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes"];
+const CARD_SCALARS = ["holder_type", "primary_holder", "nickname", "last4", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes",
+  "card_kind", "is_business", "virtual_card", "mobile_wallets", "apr", "promo_apr", "promo_apr_ends", "autopay", "foreign_fee_pct", "closed_on", "annual_fee_day"];
 const REF_KEYS = new Set(["bank", "name"]);
 const CUSTOM_KEYS = new Set(["name", "bank", "annual_fee", "benefits"]);
 const OFFER_KEYS = new Set(["title", "kind", "amount", "cadence", "expires_on", "merchant", "activation_required", "activated", "activated_on", "used", "used_on", "notes", "share", "source"]);
@@ -470,7 +472,7 @@ function bonusToFields(raw: unknown, path: string, m: Msgs): Obj {
 }
 
 // ------------------------------------------------------------------ item parsers
-const CARD_NUM_FIELDS = ["annual_fee_override", "credit_limit", "balance", "fee_month", "statement_day", "due_day"];
+const CARD_NUM_FIELDS = ["annual_fee_override", "credit_limit", "balance", "fee_month", "statement_day", "due_day", "apr", "promo_apr", "foreign_fee_pct", "annual_fee_day"];
 
 /** Validate one offer object. Returns the full or provided-only field set; throws ValidationError. */
 function parseOfferObj(raw: Obj, partial: boolean, m: Msgs, path: string): Record<string, string | number> {
@@ -709,6 +711,7 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
       plan.label = `${ref.bank ? ref.bank + " " : ""}${ref.name}`;
     }
     // card-level scalar fields
+    if (Array.isArray(entry.mobile_wallets)) entry.mobile_wallets = entry.mobile_wallets.map((x) => String(x)).join(",");
     const rawFields: Obj = {};
     for (const k of CARD_SCALARS) {
       if (has(entry, k) && entry[k] !== null && entry[k] !== undefined) {
@@ -736,14 +739,18 @@ export async function planImport(email: string, parsed: ParsedWallet, opts: { on
     }
     if (has(clean, "holder_type")) clean.holder_type = enumNorm(clean.holder_type);
     if (has(clean, "status")) clean.status = enumNorm(clean.status);
+    if (has(clean, "card_kind")) clean.card_kind = enumNorm(clean.card_kind);
+    if (has(clean, "autopay")) clean.autopay = enumNorm(clean.autopay);
+    for (const f of ["is_business", "virtual_card"]) if (has(clean, f)) clean[f] = toFlag(clean[f], f);
     let last4v = "";
     let holder: string | undefined;
     let fullFields: Record<string, string | number | null> = {};
     let provided: Record<string, string | number | null> = {};
     try {
-      for (const d of ["opened_on", "balance_as_of"]) if (has(clean, d)) clean[d] = strictDate(clean[d], d);
+      for (const d of ["opened_on", "balance_as_of", "promo_apr_ends", "closed_on"]) if (has(clean, d)) clean[d] = strictDate(clean[d], d);
       fullFields = parseUserCardFields(clean, false);
       provided = parseUserCardFields(clean, true);
+      assertCardDates(String(fullFields.opened_on ?? ""), String(fullFields.closed_on ?? ""));
       last4v = String(fullFields.last4 ?? "");
       holder = has(clean, "holder_type") ? String(fullFields.holder_type) : undefined;
       if (hasBonus) {
@@ -1034,7 +1041,8 @@ export type ApplyResult = {
   community: { submitted: number; failed: number };
 };
 
-const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed"];
+const CARD_INSERT_COLS = ["nickname", "last4", "holder_type", "primary_holder", "annual_fee_override", "fee_month", "opened_on", "credit_limit", "statement_day", "due_day", "balance", "balance_as_of", "status", "notes", ...BONUS_COLUMNS, "bonus_deadline_assumed",
+  "card_kind", "is_business", "virtual_card", "mobile_wallets", "apr", "promo_apr", "promo_apr_ends", "autopay", "foreign_fee_pct", "closed_on", "annual_fee_day"];
 const OFFER_COLS = ["title", "kind", "amount", "cadence", "expires_on", "used", "used_on", "notes", "merchant", "activation_required", "activated", "activated_on", "share"];
 const OFFER_INSERT_COLS = [...OFFER_COLS, "source"];
 const OFFER_DEFAULTS: Record<string, string | number> = { source: "import", kind: "credit", amount: 0, cadence: "once", expires_on: "", used: 0, used_on: "", notes: "", merchant: "", activation_required: 0, activated: 0, activated_on: "", share: 0 };
@@ -1270,6 +1278,13 @@ export async function buildWalletExportDoc(email: string): Promise<Record<string
       holder_type: c.holder_type, primary_holder: c.primary_holder, nickname: c.nickname, last4: c.last4, annual_fee_override: c.annual_fee_override,
       fee_month: c.fee_month, opened_on: c.opened_on, credit_limit: c.credit_limit, statement_day: c.statement_day, due_day: c.due_day,
       balance: c.balance, balance_as_of: c.balance_as_of, status: c.status, notes: c.notes,
+      // kind and terms: defaults (credit, no flags, autopay none) are left out so the file stays short
+      card_kind: c.card_kind !== "credit" ? c.card_kind : null,
+      is_business: c.is_business ? true : null,
+      virtual_card: c.virtual_card ? true : null,
+      mobile_wallets: c.mobile_wallets || null,
+      apr: c.apr, promo_apr: c.promo_apr, promo_apr_ends: c.promo_apr_ends, autopay: c.autopay !== "none" ? c.autopay : null,
+      foreign_fee_pct: c.foreign_fee_pct, closed_on: c.closed_on, annual_fee_day: c.annual_fee_day,
     }));
     const bonus = pruneEmpty({
       text: c.bonus_text, reward: c.bonus_reward, target_spend: c.bonus_target_spend, deadline: c.bonus_deadline_assumed ? "" : c.bonus_deadline, spent: c.bonus_spent,

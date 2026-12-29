@@ -3,8 +3,9 @@
 import type { WalletCard, UserOffer } from "./wallet-types";
 import { getCardOptions } from "./card-options";
 import { cycleLabel, periodBounds, periodLabel, periodOf } from "./cycles";
+import { autopayPaysStatement, drawsOwnFunds } from "./card-fields";
 
-export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due" | "activate" | "pick";
+export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due" | "promo_apr" | "activate" | "pick";
 export type Urgency = "overdue" | "urgent" | "soon" | "later";
 
 export type Deadline = {
@@ -29,7 +30,10 @@ export type ExtraLike = { id: number; title: string; expires_on: string; card_id
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const parse = (s: string) => new Date(`${s}T00:00:00Z`);
-const valid = (s: string | null | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parse(s).getTime());
+/** A real calendar date as YYYY-MM-DD: 2027-02-30 is rejected here, not rolled over to 2 March. */
+export const isRealDate = (s: string | null | undefined): s is string =>
+  !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parse(s).getTime()) && iso(parse(s)) === s;
+const valid = isRealDate;
 export const diffDays = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / DAY);
 
 export function urgencyOf(daysLeft: number): Urgency {
@@ -49,6 +53,9 @@ export function nextDayOfMonth(day: number, today: string): string {
   return iso(new Date(Date.UTC(y, m + 1, clamp(y, m + 1))));
 }
 
+/** A promo APR end date this many days in the past is still shown (as overdue); older ones are dropped. */
+export const PROMO_GRACE_DAYS = 30;
+
 /** 1st of the next month-of-year `month` (1-12) on or after today. */
 function nextMonthStart(month: number, today: string): string {
   const t = parse(today);
@@ -57,7 +64,30 @@ function nextMonthStart(month: number, today: string): string {
   return iso(cand) >= today ? iso(cand) : iso(new Date(Date.UTC(y + 1, month - 1, 1)));
 }
 
+/**
+ * The exact fee day (annual_fee_day) within `month`, clamped to the month's length (31 becomes 28 or 30 in short months).
+ * This month's date while it is still ahead or today, otherwise the same day next year.
+ */
+function feeDayDate(month: number, day: number, today: string): string {
+  const t = parse(today);
+  const y = t.getUTCFullYear();
+  const at = (yy: number) => iso(new Date(Date.UTC(yy, month - 1, Math.min(day, new Date(Date.UTC(yy, month, 0)).getUTCDate()))));
+  const cand = at(y);
+  return cand >= today ? cand : at(y + 1);
+}
+
+/**
+ * Annual fee day. The fee posts on some day of `fee_month`, but the day is not stored. During that month the
+ * reminder is for this month (its last day, so it is never overdue while the month runs); otherwise the 1st of the next one.
+ */
+function feeDate(month: number, today: string): string {
+  const t = parse(today);
+  if (t.getUTCMonth() + 1 === month) return iso(new Date(Date.UTC(t.getUTCFullYear(), month, 0)));
+  return nextMonthStart(month, today);
+}
+
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const cycleSpan = (kind: string) => (kind === "month" ? "month" : kind === "quarter" ? "quarter" : "cycle");
 
 export function buildDeadlines(
   cards: WalletCard[],
@@ -69,10 +99,14 @@ export function buildDeadlines(
   const active = cards.filter((c) => c.status !== "closed");
   const byUserCard = new Map(cards.map((c) => [c.id, c]));
 
-  const push = (d: Omit<Deadline, "daysLeft" | "urgency">) => {
-    const daysLeft = diffDays(today, d.date);
+  // cap "soon": the item is informational, so it never shows as "this week" or overdue (autopay funds check)
+  const push = (d: Omit<Deadline, "daysLeft" | "urgency"> & { cap?: "soon" }) => {
+    const { cap, ...rest } = d;
+    const daysLeft = diffDays(today, rest.date);
     if (daysLeft > horizon) return;
-    out.push({ ...d, daysLeft, urgency: urgencyOf(daysLeft) });
+    let urgency = urgencyOf(daysLeft);
+    if (cap === "soon" && (urgency === "urgent" || urgency === "overdue")) urgency = "soon";
+    out.push({ ...rest, daysLeft, urgency });
   };
 
   for (const c of active) {
@@ -88,20 +122,37 @@ export function buildDeadlines(
     if (c.effective_fee > 0 && c.status === "active") {
       const month = c.fee_month ?? (valid(c.opened_on) ? parse(c.opened_on).getUTCMonth() + 1 : null);
       if (month) {
+        // an exact day when the holder gave one (annual_fee_day); otherwise the approximate month-start rule
+        const day = c.annual_fee_day ?? null;
         push({
-          id: `fee-${c.id}`, kind: "annual_fee", date: nextMonthStart(month, today), title: `Annual fee ${money(c.effective_fee)}`,
+          id: `fee-${c.id}`, kind: "annual_fee", date: day ? feeDayDate(month, day, today) : feeDate(month, today), title: `Annual fee ${money(c.effective_fee)}`,
           detail: "Decide whether to keep, downgrade or cancel before it posts.", cardName: c.display_name, userCardId: c.id,
-          approx: true,
+          approx: !day,
         });
       }
     }
-    if (c.status === "active" && c.due_day) {
-      push({
-        id: `due-${c.id}`, kind: "payment_due", date: nextDayOfMonth(c.due_day, today), title: "Payment due",
-        detail: c.balance ? `Balance ${money(c.balance)} as of ${c.balance_as_of || "last entry"}.` : "Pay the statement balance to avoid interest.",
-        cardName: c.display_name, userCardId: c.id, approx: false,
-      });
-    }
+  }
+
+  // Payment due: a frozen card still bills, and a closed card still needs paying while it owes money.
+  // Debit and prepaid cards have no bill. With autopay on for the statement or full balance, the reminder is only a funds check.
+  for (const c of cards) {
+    if (!c.due_day || drawsOwnFunds(c.card_kind) || (c.status === "closed" && !((c.balance ?? 0) > 0))) continue;
+    const autopay = autopayPaysStatement(c.autopay);
+    push({
+      id: `due-${c.id}`, kind: "payment_due", date: nextDayOfMonth(c.due_day, today), title: "Payment due",
+      detail: autopay ? "Autopay on - check funds." : c.balance ? `Balance ${money(c.balance)} as of ${c.balance_as_of || "last entry"}.` : "Pay the statement balance to avoid interest.",
+      cardName: c.display_name, userCardId: c.id, approx: false, ...(autopay ? { cap: "soon" as const } : {}),
+    });
+  }
+
+  // 0% / promo APR end: a promo that ended more than PROMO_GRACE_DAYS ago is dropped, a recent one shows as overdue
+  for (const c of active) {
+    if (!valid(c.promo_apr_ends) || diffDays(c.promo_apr_ends, today) > PROMO_GRACE_DAYS) continue;
+    push({
+      id: `promo-${c.id}`, kind: "promo_apr", date: c.promo_apr_ends, title: "0% / promo APR ends",
+      detail: `${c.promo_apr !== null && c.promo_apr !== undefined ? `Promo rate ${c.promo_apr}%. ` : ""}After it ends the purchase APR applies${c.apr !== null && c.apr !== undefined ? ` (${c.apr}%)` : ""}.`,
+      cardName: c.display_name, userCardId: c.id, approx: false,
+    });
   }
 
   // Bonus categories (docs/24): activate the live / announced cycle, and choose this period's own pick.
@@ -112,20 +163,26 @@ export function buildDeadlines(
       const cur = cyc.current;
       // activate_by already passed while the cycle is still running: spend before activation earns base rate only
       const late = valid(cur.activate_by) && cur.activate_by < today;
+      const cats = cur.categories.map((x) => x.label).join(", ");
+      // no activate_by on file: the date is the cycle's last day, a guess, so say so instead of calling it the deadline
       push({
         id: `activate-${c.id}-${cur.id}`, kind: "activate", date: valid(cur.activate_by) && !late ? cur.activate_by : cur.ends_on,
         title: `Activate ${cycleLabel(cur)} ${cur.rate}% categories`,
-        detail: `${cur.categories.map((x) => x.label).join(", ")}.${late ? " Activate now: purchases before you activate earn the base rate." : ""}`,
-        cardName: c.display_name, userCardId: c.id, approx: false,
+        detail: late ? `${cats}. Activate now: purchases before you activate earn the base rate.`
+          : valid(cur.activate_by) ? `${cats}.`
+          : `${cats}. Activate as early as possible; ${cycleSpan(cur.period_kind)} ends ${cur.ends_on}, and the activation deadline is not known.`,
+        cardName: c.display_name, userCardId: c.id, approx: !valid(cur.activate_by),
       });
     }
     const nxt = cyc?.next;
     if (nxt && nxt.activation_required && !cyc.next_activated && diffDays(today, nxt.starts_on) <= 21) {
+      const known = valid(nxt.activate_by);
       push({
-        id: `activate-${c.id}-${nxt.id}`, kind: "activate", date: valid(nxt.activate_by) ? nxt.activate_by : nxt.ends_on,
+        id: `activate-${c.id}-${nxt.id}`, kind: "activate", date: known ? nxt.activate_by : nxt.ends_on,
         title: `Activate ${cycleLabel(nxt)} ${nxt.rate}% categories`,
-        detail: `${nxt.categories.map((x) => x.label).join(", ")}. Starts ${nxt.starts_on}.`,
-        cardName: c.display_name, userCardId: c.id, approx: false,
+        detail: known ? `${nxt.categories.map((x) => x.label).join(", ")}. Starts ${nxt.starts_on}.`
+          : `${nxt.categories.map((x) => x.label).join(", ")}. Starts ${nxt.starts_on}. Activate as early as possible; ${cycleSpan(nxt.period_kind)} ends ${nxt.ends_on}, and the activation deadline is not known.`,
+        cardName: c.display_name, userCardId: c.id, approx: !known,
       });
     }
     // a monthly / quarterly pick-your-category slot with nothing chosen for this period

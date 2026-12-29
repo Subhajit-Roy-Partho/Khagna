@@ -10,6 +10,7 @@ import { MAX_FILE_BYTES } from "@/lib/txn-types";
 import type { ImportPreviewRow } from "@/lib/txn-import";
 import { catLabel, money } from "./format";
 import { csvRows, parseAny, parseCsvText, parseOfxText, parseQifText, type Parsed } from "./parse-upload";
+import SkippedRows from "./SkippedRows";
 import type { CardLite } from "./types";
 
 const CHUNK = 500;
@@ -68,7 +69,12 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
   function take(p: Parsed) {
     setErr("");
     if (p.error) { setErr(p.error); setParsed(null); return; }
-    if (!p.rows.length) { setErr(`No usable rows found${p.reasons.length ? ` (${p.reasons.join(", ")})` : ""}.`); setParsed(null); return; }
+    if (!p.rows.length) {
+      // keep the list of unreadable rows on screen so the user can see why nothing was readable
+      setErr(`No usable rows found${p.reasons.length ? ` (${p.reasons.join(", ")})` : ""}.`);
+      setParsed(p.skipped > 0 ? p : null);
+      return;
+    }
     setParsed(p);
   }
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -169,6 +175,7 @@ export default function UploadSheet({ cards, onClose, onDone }: { cards: CardLit
             <span className="text-ink-mute">{parsed.fileName || "pasted"} · {rows.length.toLocaleString("en-US")} row{rows.length === 1 ? "" : "s"}{parsed.skipped ? `, ${parsed.skipped} unreadable skipped` : ""}</span>
           </div>
           {parsed.notes.map((n) => <p key={n} className="text-xs text-ink-mute">{n}</p>)}
+          <SkippedRows issues={parsed.issues} skipped={parsed.skipped} />
           {parsed.accounts && parsed.accounts.length > 0 && (
             <p className="text-xs text-ink-mute">Accounts in this file: {parsed.accounts.map((a) => `...${a.last4 || "?"} (${a.rows} rows)`).join(", ")}</p>
           )}

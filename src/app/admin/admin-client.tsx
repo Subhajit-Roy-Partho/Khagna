@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, Database, Flag, LayoutGrid, ScrollText, Shield, Sparkles, Tag, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, Database, Flag, LayoutGrid, ScrollText, Shield, Sparkles, Store, Tag, Users } from "lucide-react";
 import OverviewTab from "./overview-tab";
 import UsersTab from "./users-tab";
 import CatalogTab from "./catalog-tab";
@@ -10,6 +10,7 @@ import OffersTab from "./offers-tab";
 import SuggestionsTab from "./suggestions-tab";
 import ExtrasTab from "./extras-tab";
 import CyclesTab from "./cycles-tab";
+import ContentTab from "./content-tab";
 
 const TABS = [
   { id: "overview", label: "Overview", Icon: LayoutGrid },
@@ -19,6 +20,7 @@ const TABS = [
   { id: "suggestions", label: "Suggestions", Icon: Flag },
   { id: "extras", label: "Extras", Icon: Sparkles },
   { id: "cycles", label: "Cycles", Icon: CalendarDays },
+  { id: "content", label: "Content", Icon: Store },
   { id: "crawl", label: "Crawl", Icon: ClipboardList },
   { id: "audit", label: "Audit log", Icon: ScrollText },
 ] as const;
@@ -75,6 +77,7 @@ export default function AdminClient({ me }: { me: string }) {
         {tab === "suggestions" && <SuggestionsTab />}
         {tab === "extras" && <ExtrasTab />}
         {tab === "cycles" && <CyclesTab />}
+        {tab === "content" && <ContentTab />}
         {tab === "crawl" && <CrawlTab />}
         {tab === "audit" && <AuditTab />}
       </section>

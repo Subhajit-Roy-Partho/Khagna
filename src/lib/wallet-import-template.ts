@@ -72,6 +72,13 @@ cards:
     credit_limit: 8000
     statement_day: 15
     due_day: 10
+    card_kind: credit          # credit | charge | debit | prepaid | secured | store
+    apr: 24.99
+    promo_apr: 0
+    promo_apr_ends: "2027-06-30"
+    autopay: statement         # none | minimum | statement | full
+    foreign_fee_pct: 3
+    mobile_wallets: [apple, google]   # apple | google | samsung | paypal
     benefits:
       - { category: grocery, place: supermarkets, rate: 3, reward_type: cashback, cap: "$1,500 per quarter", description: "3% at supermarkets" }
       - { category: other, place: any, rate: 1, reward_type: cashback, description: "1% on everything else" }

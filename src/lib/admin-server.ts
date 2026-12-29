@@ -286,11 +286,19 @@ export async function listCatalog(db?: Client): Promise<AdminCardRow[]> {
  * user_cards row is detached (card_id NULL) and keeps name/bank/fee as a custom
  * card so the user loses nothing. All in one batch transaction.
  */
+export type CatalogDeleteRelated = {
+  choiceHistoryDetached: number;
+  suggestionsDetached: number;
+  extrasRemoved: number;
+  cyclesDeleted: number;
+  communityOffersDeleted: number;
+};
+
 export async function deleteCatalogCard(
   idIn: unknown,
   force: boolean,
   db?: Client
-): Promise<Result<{ id: number; name: string; detached: number; benefitsDeleted: number }> | (Fail & { inWallets: number })> {
+): Promise<Result<{ id: number; name: string; detached: number; benefitsDeleted: number; related: CatalogDeleteRelated }> | (Fail & { inWallets: number })> {
   const c = db ?? (await adminDb());
   const id = Number(idIn);
   if (!Number.isInteger(id) || id <= 0) return fail(400, "valid id required");
@@ -300,30 +308,60 @@ export async function deleteCatalogCard(
   if (inWallets > 0 && !force) {
     return { ...fail(409, `${inWallets} wallet card(s) use this catalog card. Retry with force to detach them (they keep name, bank and fee as custom cards).`), inWallets };
   }
-  const stmts = [];
+  // Every statement below runs in ONE batch (one transaction). Without force each one
+  // also carries the "no wallet row references this card" guard, so if a wallet card is
+  // added between the check above and the batch, nothing at all is changed.
+  // Wallet data (user_cards, their benefits, offers, transactions) is never deleted:
+  // user_cards are detached (card_id NULL, custom_* copied). User choice history and
+  // suggestions keep their rows and lose the card link.
+  const guard = force ? "" : " AND NOT EXISTS (SELECT 1 FROM user_cards WHERE card_id=?)";
+  const gargs: number[] = force ? [] : [id];
+  const withGuard = (name: string, sql: string, nIds: number): [string, { sql: string; args: number[] }] => [
+    name,
+    { sql: sql + guard, args: [...Array(nIds).fill(id), ...gargs] },
+  ];
+  const plan: [string, { sql: string; args: number[] }][] = [];
   if (force) {
-    stmts.push({
-      sql: `UPDATE user_cards SET
+    plan.push([
+      "detach",
+      {
+        sql: `UPDATE user_cards SET
               custom_name = (SELECT name FROM cards WHERE id=?),
               custom_bank = (SELECT COALESCE(bank,'') FROM cards WHERE id=?),
               custom_fee  = (SELECT COALESCE(annual_fee,0) FROM cards WHERE id=?),
               card_id = NULL, updated_at = datetime('now')
             WHERE card_id=?`,
-      args: [id, id, id, id],
-    });
+        args: [id, id, id, id],
+      },
+    ]);
   }
-  // Without force the deletes only fire while no wallet row references the card
-  // (guards against a card added to a wallet between the check and the batch).
-  const free = force ? "" : " AND NOT EXISTS (SELECT 1 FROM user_cards WHERE card_id=?)";
-  const fa = force ? [] : [id];
-  stmts.push({ sql: `DELETE FROM card_benefits WHERE card_id=?${free}`, args: [id, ...fa] });
-  stmts.push({ sql: `DELETE FROM cards WHERE id=?${free}`, args: [id, ...fa] });
-  const res = await c.batch(stmts, "write");
-  const detached = force ? res[0].rowsAffected : 0;
-  const bens = res[stmts.length - 2].rowsAffected;
-  const del = res[stmts.length - 1].rowsAffected;
-  if (del === 0) return { ...fail(409, "A wallet card started using this catalog card. Reload and try again."), inWallets: 1 };
-  return { ok: true, id, name: String(card.name ?? ""), detached, benefitsDeleted: bens };
+  plan.push(withGuard("choiceHistory", "UPDATE user_choice_history SET card_id=NULL WHERE card_id=?", 1));
+  plan.push(withGuard("suggestions", "UPDATE suggestions SET card_id=NULL WHERE card_id=?", 1));
+  // Extras are soft-removed (status 'removed', never hard-deleted), so holders' extra state stays intact.
+  plan.push(withGuard("extras", "UPDATE card_extras SET status='removed', updated_at=datetime('now') WHERE card_id=? AND status<>'removed'", 1));
+  // Cycles and the pick/activation rows that point at them.
+  plan.push(withGuard("activations", "DELETE FROM user_cycle_activations WHERE cycle_id IN (SELECT id FROM card_cycles WHERE card_id=?)", 1));
+  plan.push(withGuard("cycles", "DELETE FROM card_cycles WHERE card_id=?", 1));
+  // Community offers have NOT NULL card_id, so they cannot be detached: delete them with their reports.
+  plan.push(withGuard("communityReports", "DELETE FROM community_offer_reports WHERE community_id IN (SELECT id FROM community_offers WHERE card_id=?)", 1));
+  plan.push(withGuard("communityOffers", "DELETE FROM community_offers WHERE card_id=?", 1));
+  plan.push(withGuard("benefits", "DELETE FROM card_benefits WHERE card_id=?", 1));
+  plan.push(withGuard("card", "DELETE FROM cards WHERE id=?", 1));
+
+  const res = await c.batch(
+    plan.map(([, s]) => s),
+    "write"
+  );
+  const rows = Object.fromEntries(plan.map(([name], i) => [name, res[i].rowsAffected]));
+  if (rows.card === 0) return { ...fail(409, "A wallet card started using this catalog card. Reload and try again."), inWallets: 1 };
+  const related = {
+    choiceHistoryDetached: rows.choiceHistory ?? 0,
+    suggestionsDetached: rows.suggestions ?? 0,
+    extrasRemoved: rows.extras ?? 0,
+    cyclesDeleted: rows.cycles ?? 0,
+    communityOffersDeleted: rows.communityOffers ?? 0,
+  };
+  return { ok: true, id, name: String(card.name ?? ""), detached: rows.detach ?? 0, benefitsDeleted: rows.benefits ?? 0, related };
 }
 
 const BENEFIT_TEXT: { key: string; max: number }[] = [

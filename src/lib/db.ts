@@ -1,4 +1,5 @@
 import { createClient, type Client } from "@libsql/client";
+import { INVEST_SCHEMA } from "./investments-schema";
 
 let _client: Client | null = null;
 
@@ -518,6 +519,14 @@ export async function migrate() {
   ] as const) {
     if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
   }
+  // Card kind and terms (all optional; the defaults leave existing cards as they were). Vocabulary: src/lib/card-fields.ts.
+  for (const [col, def] of [
+    ["card_kind", "TEXT DEFAULT 'credit'"], ["is_business", "INTEGER DEFAULT 0"], ["virtual_card", "INTEGER DEFAULT 0"],
+    ["mobile_wallets", "TEXT DEFAULT ''"], ["apr", "REAL"], ["promo_apr", "REAL"], ["promo_apr_ends", "TEXT DEFAULT ''"],
+    ["autopay", "TEXT DEFAULT 'none'"], ["foreign_fee_pct", "REAL"], ["closed_on", "TEXT DEFAULT ''"], ["annual_fee_day", "INTEGER"],
+  ] as const) {
+    if (!uc2cols.has(col)) await db.execute(`ALTER TABLE user_cards ADD COLUMN ${col} ${def}`);
+  }
   for (const col of ["customer_care", "fraud_number", "bank_website"] as const) {
     if (!ccols.has(col)) {
       await db.execute(`ALTER TABLE cards ADD COLUMN ${col} TEXT DEFAULT ''`);
@@ -554,6 +563,7 @@ export async function migrate() {
   }
   await db.batch([...TXN_SCHEMA, "CREATE INDEX IF NOT EXISTS idx_txn_user_review ON card_transactions(user_email, reviewed, category)"], "write");
   await db.batch(CYCLES_SCHEMA, "write");
+  await db.batch(INVEST_SCHEMA, "write");
   return true;
 }
 

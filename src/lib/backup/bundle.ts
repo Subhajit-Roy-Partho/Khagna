@@ -363,7 +363,33 @@ export function backupFileName(encrypted: boolean, now: Date = new Date()): stri
 }
 
 // ---------------------------------------------------------------- wallet restore helpers
-export type TxnRestoreRow = { posted_on: string; merchant: string; amount: number; category?: string; note?: string; external_id?: string; labels?: string[]; card: string };
+export type TxnRestoreRow = {
+  posted_on: string;
+  merchant: string;
+  amount: number;
+  category?: string;
+  note?: string;
+  external_id?: string;
+  labels?: string[];
+  card: string;
+  excluded?: boolean;
+  reviewed?: boolean;
+};
+
+/** Deterministic 53-bit string hash (cyrb53). Used for restore ids; not for security. */
+function cyrb53(s: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const flagOn = (v: unknown): boolean => v === true || v === 1;
 
 function realDate(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -395,6 +421,10 @@ export function transactionRestoreRows(b: BackupBundle): { rows: TxnRestoreRow[]
   }
   const rows: TxnRestoreRow[] = [];
   let skipped = 0;
+  // Rows without an external_id (manual entries) get one derived from their content and their occurrence number across the
+  // WHOLE backup. Restore sends the rows in chunks, and the server cannot tell an identical row in chunk 2 from a repeat of
+  // chunk 1 unless the id says which occurrence it is. The same backup therefore always yields the same ids.
+  const occurrence = new Map<string, number>();
   for (const t of w.transactions) {
     const card = ref.get(Number(t.user_card_id));
     const merchant = typeof t.merchant === "string" ? t.merchant.replace(/\s+/g, " ").trim() : "";
@@ -409,8 +439,17 @@ export function transactionRestoreRows(b: BackupBundle): { rows: TxnRestoreRow[]
     const row: TxnRestoreRow = { posted_on: t.posted_on, merchant, amount, card };
     if (typeof t.category === "string" && CATEGORY_IDS.includes(t.category)) row.category = t.category;
     if (note) row.note = note;
-    if (ext) row.external_id = ext;
     if (labels.length) row.labels = labels;
+    if (flagOn(t.excluded)) row.excluded = true;
+    if (flagOn(t.reviewed)) row.reviewed = true;
+    if (ext) {
+      row.external_id = ext;
+    } else {
+      const key = `${card}|${t.posted_on}|${amount.toFixed(2)}|${merchant.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+      const n = occurrence.get(key) ?? 0;
+      occurrence.set(key, n + 1);
+      row.external_id = `r:${cyrb53(`${key}|${n}`)}`;
+    }
     rows.push(row);
   }
   return { rows, skipped };

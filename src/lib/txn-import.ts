@@ -99,8 +99,15 @@ type Plan = {
   labelNames: string[];
   ruleLabelIds: number[];
   ruleIds: number[];
+  reviewed: number;
   duplicate: boolean;
+  /** id of a stored manual entry this row matched (its external_id is set to this row's id on the real run) */
+  claimId?: number;
 };
+
+/** Content key of a row or stored entry: card, date, amount to the cent, merchant letters and digits only. */
+const contentKey = (cardId: number, postedOn: string, amount: number, merchant: string) =>
+  `${cardId}|${postedOn}|${amount.toFixed(2)}|${alnum(merchant)}`;
 
 const chunk = <T,>(a: T[], n: number): T[][] => { const o: T[][] = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 
@@ -121,7 +128,12 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
     if (r.labels !== undefined && r.labels !== null) {
       try { labels = parseLabelNames(r.labels, "labels"); } catch (e) { throw new TxnBadRequest(`Row ${i + 1}: ${(e as Error).message}`); }
     }
-    return { ...p, card, labels };
+    const flag = (name: string, v: unknown): boolean => {
+      if (v === undefined || v === null || v === false || v === 0) return false;
+      if (v === true || v === 1) return true;
+      throw new TxnBadRequest(`Row ${i + 1}: ${name} must be true or false.`);
+    };
+    return { ...p, card, labels, excluded: flag("excluded", r.excluded), reviewed: flag("reviewed", r.reviewed) };
   });
 
   await initDb();
@@ -153,7 +165,8 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
     const c = resolveCategory(p.merchant, p.category, o.category);
     plans.push({
       idx, cardId, posted_on: p.posted_on, merchant: p.merchant, amount: p.amount, category: c.category, merchant_id: c.merchant_id,
-      note: p.note, external_id: p.external_id, excluded: o.excluded ? 1 : 0, labelNames: p.labels, ruleLabelIds: o.labels, ruleIds: o.matched, duplicate: false,
+      note: p.note, external_id: p.external_id, excluded: o.excluded || p.excluded ? 1 : 0, labelNames: p.labels, ruleLabelIds: o.labels, ruleIds: o.matched,
+      reviewed: p.reviewed ? 1 : 0, duplicate: false,
     });
   });
 
@@ -184,6 +197,35 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
     p.duplicate = stored.has(k) || inBatch.has(k);
     inBatch.add(k);
   }
+
+  // 4b. claim: a row that is not stored yet may be a manual entry already in the wallet (same card, date, amount and merchant,
+  // no external_id). Every stored manual entry can be claimed once, so two identical manual purchases in one backup match
+  // two entries, not one. A claim gives the entry this row's external_id, so the next restore finds it by id and adds nothing.
+  const candidates = plans.filter((p) => p.external_id && !p.duplicate);
+  if (candidates.length) {
+    const dates = [...new Set(candidates.map((p) => p.posted_on))];
+    const pool = new Map<string, number[]>();
+    for (const part of chunk(dates, 400)) {
+      const res = await db.execute({
+        sql: `SELECT id, user_card_id, posted_on, amount, merchant FROM card_transactions WHERE user_email=? AND COALESCE(external_id,'')='' AND posted_on IN (${part.map(() => "?").join(",")}) ORDER BY id`,
+        args: [email, ...part],
+      });
+      for (const r of res.rows as unknown as Row[]) {
+        const k = contentKey(Number(r.user_card_id), String(r.posted_on), Number(r.amount), String(r.merchant ?? ""));
+        const list = pool.get(k) ?? [];
+        list.push(Number(r.id));
+        pool.set(k, list);
+      }
+    }
+    for (const p of candidates) {
+      const list = pool.get(contentKey(p.cardId, p.posted_on, p.amount, p.merchant));
+      if (list?.length) {
+        p.claimId = list.shift();
+        p.duplicate = true;
+      }
+    }
+  }
+  const claimed = plans.filter((p) => p.claimId !== undefined);
   const fresh = plans.filter((p) => !p.duplicate);
 
   const have = Number(((await db.execute({ sql: "SELECT COUNT(*) n FROM card_transactions WHERE user_email=?", args: [email] })).rows[0] as unknown as Row).n);
@@ -217,19 +259,23 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
     for (const p of list) m.set(p.cardId, (m.get(p.cardId) ?? 0) + 1);
     return [...m].map(([user_card_id, added]) => ({ user_card_id, name: nameOf(user_card_id), added })).sort((a, b) => b.added - a.added);
   };
-  if (opts.dryRun || !fresh.length) { result.by_card = tally(fresh); return result; }
+  if (opts.dryRun || (!fresh.length && !claimed.length)) { result.by_card = tally(fresh); return result; }
 
-  // 5. real insert: labels first (idempotent), then one atomic batch for rows and links
+  // 5. real insert: labels first (idempotent), then one atomic batch for claims, rows and links
   const needNames = [...new Map(fresh.flatMap((p) => p.labelNames).map((n) => [n.toLowerCase(), n])).values()];
   const ids = await ensureLabelIds(email, needNames);
   const source = opts.hashDedupe === false ? "manual" : "csv";
   const stmts: InStatement[] = [];
   const insertAt: number[] = [];
+  for (const p of claimed) {
+    if (p.claimId === undefined) continue;
+    stmts.push({ sql: "UPDATE card_transactions SET external_id=? WHERE id=? AND user_email=? AND COALESCE(external_id,'')=''", args: [p.external_id, p.claimId, email] });
+  }
   for (const p of fresh) {
     insertAt.push(stmts.length);
     stmts.push({
-      sql: "INSERT OR IGNORE INTO card_transactions (user_card_id, user_email, posted_on, merchant, amount, category, merchant_id, note, source, external_id, excluded, reviewed) VALUES (?,?,?,?,?,?,?,?,?,?,?,0)",
-      args: [p.cardId, email, p.posted_on, p.merchant, p.amount, p.category, p.merchant_id, p.note, source, p.external_id, p.excluded],
+      sql: "INSERT OR IGNORE INTO card_transactions (user_card_id, user_email, posted_on, merchant, amount, category, merchant_id, note, source, external_id, excluded, reviewed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      args: [p.cardId, email, p.posted_on, p.merchant, p.amount, p.category, p.merchant_id, p.note, source, p.external_id, p.excluded, p.reviewed],
     });
     const labelIds = new Set<number>(p.ruleLabelIds);
     for (const n of p.labelNames) { const id = ids.get(n.toLowerCase()); if (id !== undefined) labelIds.add(id); }
@@ -241,8 +287,8 @@ export async function importRows(email: string, rawRows: unknown, opts: ImportOp
         : { sql: "INSERT OR IGNORE INTO txn_label_links (txn_id, label_id) SELECT (SELECT MAX(id) FROM card_transactions WHERE user_email=?), ?", args: [email, l] });
     }
   }
-  const out = await db.batch(stmts, "write");
-  const inserted = fresh.filter((_, i) => out[insertAt[i]].rowsAffected > 0);
+  const out = stmts.length ? await db.batch(stmts, "write") : [];
+  const inserted = fresh.filter((_, i) => out[insertAt[i]]?.rowsAffected > 0);
   result.added = inserted.length;
   result.skipped = plans.length - inserted.length;
   result.by_card = tally(inserted);
