@@ -25,6 +25,25 @@ Columns:
 statement balance, available credit / limit, payment due date, autopay date, APR, rewards points, activated offers.
 On the overview, **Details** under a card shows previous balance, payments, purchases and fees since the last statement.
 
+## Capital One (checked 2026-12-29)
+
+Also covers a Discover card that shows up in your Capital One sign-in.
+
+1. Sign in at capitalone.com and press **View Account** on one account.
+2. **Cards**: in the activity list press **Download Transactions** (beside a statement heading). **File type** *CSV*;
+   **Time period** *Custom Date Range*; **Export**. A card export covers at most one year and reaches back 25 months,
+   so make two files to get everything. The other choices are one statement or a yearly report.
+3. **Checking, savings, CD**: **Download Transactions** above *Past Transactions*. The default is *Last 30 Days*:
+   choose *Custom Date Range*, then **Download**.
+4. Repeat for every account. Card files are all named `<date>_transaction_download.csv` (the card is in the
+   `Card No.` column; a replaced card appears as two numbers, so import both onto the same card). Account files are
+   named `<date>_<account>...<last4>.csv`.
+
+Columns:
+- Card: `Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit`
+- Bank: `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance`
+  (amounts have no sign; *Debit* is money out, *Credit* money in)
+
 ## Other banks
 
 Not yet checked. Do not show step-by-step instructions for a bank until someone has walked through them; show the

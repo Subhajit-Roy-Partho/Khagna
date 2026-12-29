@@ -74,6 +74,17 @@ g = groups("a.qif", "!Type:Bank\nD12/01/2026\nT-25.00\nPSHOP\n^\nD12/02/2026\nT1
 eq([g.kind, g.rows.map((r) => r.amount)], ["account", [-25, 100]], "qif bank");
 
 // ---- refused input
+// Capital One (synthetic rows in the real column layout)
+{
+  const c = detectFile("2026-01-01_transaction_download.csv", "Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit\n2026-01-03,2026-01-04,1111,SAMPLE CAFE,Dining,12.50,\n2026-01-02,2026-01-03,1111,CAPITAL ONE MOBILE PYMT,Payment/Credit,,40.00\n2026-01-01,2026-01-02,2222,REFERRAL BONUS,Payment/Credit,,25.00\n");
+  eq(c.ok && c.groups.map((g) => [g.format, g.last4, g.rows.length]), [["capitalone-card", "1111", 2], ["capitalone-card", "2222", 1]], "capital one card: one group per card number");
+  eq(c.ok && c.groups[0].rows.map((r) => [r.amount, r.category, r.kind]), [[12.5, "dining", "purchase"], [-40, "", "payment"]], "capital one card signs and payment");
+  eq(c.ok && c.groups[1].rows[0].excluded, 1, "referral bonus is not spending");
+  const b = detectFile("2026-01-01_CD...3333.csv", "Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance\n3333,Monthly Interest Paid,01/19/26,Credit,5,105\n3333,Withdrawal to 360 Performance Savings,01/02/26,Debit,20,100\n");
+  eq(b.ok && [b.groups[0].format, b.groups[0].accountType, b.groups[0].last4], ["capitalone-bank", "cd", "3333"], "capital one bank format and CD");
+  eq(b.ok && b.groups[0].rows.map((r) => [r.date, r.amount, r.category]), [["2026-01-19", 5, "income"], ["2026-01-02", -20, "transfer"]], "debit is money out");
+}
+
 eq(detectFile("a.pdf", "%PDF-1.7 ...").ok, false, "pdf refused");
 eq(detectFile("a.csv", "").ok, false, "empty refused");
 eq(detectFile("a.csv", "just one line").ok, false, "no rows refused");

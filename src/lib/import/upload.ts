@@ -134,7 +134,7 @@ function suggest(g: ParsedGroup): CreateTarget | null {
   const bank = g.institution;
   const tail = g.last4 ? ` ${g.last4}` : "";
   return g.kind === "account"
-    ? { bank: bank || "My bank", name: `${g.accountType === "savings" ? "Savings" : "Checking"}${tail}`, type: g.accountType, last4: g.last4 }
+    ? { bank: bank || "My bank", name: `${g.accountType === "cd" ? "CD" : g.accountType === "savings" ? "Savings" : "Checking"}${tail}`, type: g.accountType, last4: g.last4 }
     : { bank, name: `${bank ? `${bank} ` : ""}card${tail}`, last4: g.last4 };
 }
 

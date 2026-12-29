@@ -6,7 +6,7 @@ import { looksLikeQif, parseQif } from "../txn-qif";
 import { categorizeMerchant } from "../txn-categorize";
 
 export type FileKind = "card" | "account" | "unknown";
-export type ImportFormat = "chase-card" | "chase-checking" | "csv" | "ofx" | "qif" | "unknown";
+export type ImportFormat = "chase-card" | "chase-checking" | "capitalone-card" | "capitalone-bank" | "csv" | "ofx" | "qif" | "unknown";
 
 /** Card rows: purchases positive, payments/refunds negative. Bank rows: money in positive, money out negative. */
 export type NormRow = {
@@ -30,7 +30,7 @@ export type ParsedGroup = {
   kind: FileKind;
   institution: string;
   last4: string;
-  accountType: "checking" | "savings";
+  accountType: "checking" | "savings" | "cd";
   rows: NormRow[];
   skipped: number;
   reasons: string[];
@@ -103,9 +103,9 @@ const CHASE_CATEGORY: Record<string, string> = {
   "bills utilities": "utilities", entertainment: "entertainment",
 };
 
-const PAYMENT_RE = /payment\s*-?\s*thank|autopay|automatic payment|online payment|mobile payment|payment received|electronic payment/i;
-const CARD_PAY_RE = /payment to .*card|credit ?crd|creditcard|card ?(e-?)?pay(ment)?|epay|autopay|applecard|amex|discover .*pay|capital one .*pymt|citi ?card|barclaycard/i;
-const TRANSFER_RE = /zelle|transfer|venmo|cash app|wire|xfer|quickpay|to sav|from sav|to chk|from chk/i;
+const PAYMENT_RE = /payment\s*-?\s*thank|autopay|automatic payment|online payment|mobile payment|(mobile|online) pymt|payment received|electronic payment/i;
+const CARD_PAY_RE = /payment to .*card|credit ?crd|creditcard|card ?(e-?)?pay(ment)?|epay|autopay|applecard|amex|discover .*pay|capital one .*p(y)?mt|citi ?card|barclaycard/i;
+const TRANSFER_RE = /zelle|(to|from) 360 |transfer|venmo|cash app|wire|xfer|quickpay|to sav|from sav|to chk|from chk/i;
 const PAYROLL_RE = /payroll|direct ?dep|salary|paycheck|dir dep/i;
 const INTEREST_RE = /interest (paid|payment|earned|charge)|purchase interest|^interest\b/i;
 const FEE_RE = /\b(fee|fees|service charge|overdraft|nsf)\b/i;
@@ -200,6 +200,59 @@ function chaseChecking(recs: string[][], at: (n: string) => number): ParsedGroup
     rows.push({ date, description: desc, amount: r2(amount), ...bankHints(desc, amount, clean(r[at("type")])), balance_after: Number.isFinite(bal) ? r2(bal) : null });
   }
   return group({ format: "chase-checking", formatName: "Chase bank account activity", kind: "account", institution: "Chase", rows, balance: latestBalance(rows, isNewestFirst(rows)), skipped: sk.skipped, reasons: sk.reasons });
+}
+
+const CAPITAL_ONE_CATEGORY: Record<string, string> = {
+  dining: "dining", "gas automotive": "fuel", "other travel": "travel", airfare: "travel", lodging: "travel",
+  "car rental": "travel", entertainment: "entertainment", "phone cable": "utilities", utilities: "utilities",
+};
+
+/** Capital One cards (also the Discover card it shows): Debit is a purchase, Credit a payment or statement credit. */
+function capitalOneCard(recs: string[][], at: (n: string) => number): ParsedGroup[] {
+  const sk = skipper();
+  const byCard = new Map<string, NormRow[]>();
+  for (const r of recs.slice(1)) {
+    const date = normalizeDate(r[at("transaction date")] ?? "");
+    const debit = parseAmount(r[at("debit")] ?? "");
+    const credit = parseAmount(r[at("credit")] ?? "");
+    const amount = Number.isFinite(debit) && debit !== 0 ? debit : Number.isFinite(credit) ? -credit : NaN;
+    const desc = clean(r[at("description")]);
+    if (!date) { sk.bad("bad date"); continue; }
+    if (!Number.isFinite(amount) || amount === 0) { sk.bad("bad amount"); continue; }
+    if (!desc) { sk.bad("no description"); continue; }
+    const row = cardRow(date, desc, amount);
+    row.category = CAPITAL_ONE_CATEGORY[norm(r[at("category")] ?? "")] ?? "";
+    // rewards redeemed and referral bonuses are not refunds of spending
+    if (amount < 0 && /cashback bonus|referral bonus|redemption/i.test(desc)) row.excluded = 1;
+    const key = String(r[at("card no")] ?? "").replace(/\D/g, "").slice(-4);
+    const list = byCard.get(key);
+    if (list) list.push(row); else byCard.set(key, [row]);
+  }
+  if (!byCard.size) byCard.set("", []);
+  return [...byCard].map(([l4, rows]) =>
+    group({ key: l4 || "0", format: "capitalone-card", formatName: "Capital One card activity", kind: "card", institution: "Capital One", last4: l4, rows, skipped: sk.skipped, reasons: sk.reasons, flipped: false }),
+  );
+}
+
+/** Capital One bank accounts: amounts are unsigned, the Transaction Type column (Debit / Credit) gives the direction. */
+function capitalOneBank(recs: string[][], at: (n: string) => number): ParsedGroup {
+  const sk = skipper();
+  const rows: NormRow[] = [];
+  let last4 = "";
+  for (const r of recs.slice(1)) {
+    const date = normalizeDate(r[at("transaction date")] ?? "");
+    const raw = parseAmount(r[at("transaction amount")] ?? "");
+    const type = norm(r[at("transaction type")] ?? "");
+    const desc = clean(r[at("transaction description")]);
+    if (!date) { sk.bad("bad date"); continue; }
+    if (!Number.isFinite(raw) || raw === 0 || (type !== "debit" && type !== "credit")) { sk.bad("bad amount"); continue; }
+    if (!desc) { sk.bad("no description"); continue; }
+    const amount = r2(type === "debit" ? -Math.abs(raw) : Math.abs(raw));
+    const bal = parseAmount(r[at("balance")] ?? "");
+    rows.push({ date, description: desc, amount, ...bankHints(desc, amount), balance_after: Number.isFinite(bal) ? r2(bal) : null });
+    last4 ||= String(r[at("account number")] ?? "").replace(/\D/g, "").slice(-4);
+  }
+  return group({ format: "capitalone-bank", formatName: "Capital One bank account activity", kind: "account", institution: "Capital One", last4, rows, balance: latestBalance(rows, isNewestFirst(rows)), skipped: sk.skipped, reasons: sk.reasons });
 }
 
 function genericCsv(text: string, fileName: string, opts: DetectOptions): ParsedGroup[] {
@@ -306,6 +359,8 @@ export function detectFile(fileName: string, content: string, opts: DetectOption
     const all = (...n: string[]) => n.every((x) => at(x) >= 0);
     if (!opts.mapping && all("transaction date", "post date", "description", "type", "amount")) groups = [chaseCard(recs, at)];
     else if (!opts.mapping && all("details", "posting date", "description", "amount", "type")) groups = [chaseChecking(recs, at)];
+    else if (!opts.mapping && all("transaction date", "card no", "description", "debit", "credit")) groups = capitalOneCard(recs, at);
+    else if (!opts.mapping && all("account number", "transaction description", "transaction date", "transaction type", "transaction amount")) groups = [capitalOneBank(recs, at)];
     else groups = genericCsv(text, fileName, opts);
   }
   if (typeof groups === "string") return { ok: false, error: groups };
@@ -316,6 +371,7 @@ export function detectFile(fileName: string, content: string, opts: DetectOption
     if (!g.last4 && groups.length === 1) g.last4 = nameL4;
     if (!g.institution) g.institution = inst;
     if (/saving/i.test(fileName)) g.accountType = "savings";
+    else if (/(^|[\s_-])CD([\s_.-]|$)/.test(fileName)) g.accountType = "cd";
     if (opts.flip) {
       g.rows = g.rows.map((r) => {
         if (g.kind === "account") return { ...r, amount: -r.amount, ...bankHints(r.description, -r.amount) };

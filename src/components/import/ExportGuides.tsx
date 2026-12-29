@@ -5,6 +5,15 @@ export default function ExportGuides() {
   return (
     <section className="surface surface-pad grid gap-2 text-[13px] text-ink-soft" aria-labelledby="guides-h">
       <h2 id="guides-h" className="section-title">Where do I get the files?</h2>
+      <details data-testid="guide-capitalone">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink">Capital One, including a Discover card shown there (checked 2026-12-29)</summary>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Sign in at capitalone.com yourself and press <em>View Account</em> on one account.</li>
+          <li>Card: press <em>Download Transactions</em>, choose <em>CSV</em> and <em>Custom Date Range</em>, then <em>Export</em>. One file covers at most a year, back 25 months, so make two.</li>
+          <li>Checking, savings or CD: the default is only <em>Last 30 Days</em>. Choose <em>Custom Date Range</em>, then <em>Download</em>.</li>
+          <li>Repeat for every account and drop all the files above. If you were sent a replacement card, its two card numbers appear separately: import both onto the same card.</li>
+        </ol>
+      </details>
       <details data-testid="guide-chase">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink">Chase (checked 2026-12-29)</summary>
         <ol className="list-decimal space-y-1 pl-5">
