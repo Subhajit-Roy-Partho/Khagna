@@ -103,3 +103,7 @@ reputable roundups instead of scraped HTML.
   Back, Citi Custom Cash (generic lists), U.S. Bank Cash+ (two 5% picks of 12 + one 2% pick, sourced),
   Bank of America Customized Cash (one 3% pick of 6, sourced). Cash+ is not yet a catalog card; add it
   before it can be picked from the finder.
+
+## Added 2026-12-30
+
+18 cards read from issuer pages (Chase, American Express, Capital One, Discover, U.S. Bank, Bank of America, Wells Fargo). `rating: 0` means not rated. Left out because the pages did not show the rates or fee: Delta SkyMiles Platinum and Reserve, Citi Strata Elite, Citi / AAdvantage Platinum Select, Amex Green, U.S. Bank Altitude Reserve.
