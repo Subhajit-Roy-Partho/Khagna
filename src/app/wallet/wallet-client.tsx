@@ -6,7 +6,7 @@ import { Gift,
   AlertTriangle, BarChart3, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
   ScanText, Landmark,
 } from "lucide-react";
-import type { Deadline } from "@/lib/deadlines";
+import { nextDayOfMonth, type Deadline } from "@/lib/deadlines";
 import { rule524 } from "@/lib/issuer-rules";
 import { getOwned } from "@/lib/owned-cards";
 import { HOLDER_TYPES, type WalletCard, type WalletSummary } from "@/lib/wallet-types";
@@ -22,7 +22,7 @@ import SignInPrompt from "@/components/wallet/SignInPrompt";
 import { UpcomingPanel } from "@/components/wallet/Upcoming";
 import { fetchDeadlines, publishCounts } from "@/components/wallet/deadlines-client";
 import WalletExtras, { useMyExtras } from "@/components/extras/WalletExtras";
-import { api, daysToNextDay, feeText, ordinal, pendingPickSlots, rewardLines, todayISO, usd } from "@/components/wallet/wallet-utils";
+import { api, daysToNextDay, feeText, fmtDate, pendingPickSlots, rewardLines, todayISO, usd } from "@/components/wallet/wallet-utils";
 
 const IMPORT_DISMISS_KEY = "khagna:importDismissed";
 const fetchWallet = () => api<{ cards: WalletCard[]; summary: WalletSummary }>("/api/wallet");
@@ -504,9 +504,9 @@ function CardTile({ c, today }: { c: WalletCard; today: string }) {
         {rewards.length > 0 && <p className="truncate" title={rewards.map((r) => r.text).join(", ")}>{rewards.map((r) => r.text).join(" · ")}</p>}
         {(c.statement_day || c.due_day) && (
           <p className="tnum text-ink-mute">
-            {c.statement_day ? `Statement ${ordinal(c.statement_day)}` : ""}
+            {c.statement_day ? `Closes ${fmtDate(nextDayOfMonth(c.statement_day, today))}` : ""}
             {c.statement_day && c.due_day ? " · " : ""}
-            {c.due_day ? `Due ${ordinal(c.due_day)}` : ""}
+            {c.due_day ? `Due ${fmtDate(nextDayOfMonth(c.due_day, today))}` : ""}
           </p>
         )}
       </div>

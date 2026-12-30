@@ -1,10 +1,10 @@
 // "Coming up": every dated thing in a wallet in one sorted list (sign-up bonus deadlines,
-// offer / extra-benefit expiries, annual fees, payment due dates). Pure functions, no I/O.
+// offer / extra-benefit expiries, annual fees, statement closing and payment due dates). Pure functions, no I/O.
 import type { WalletCard, UserOffer } from "./wallet-types";
 import { getCardOptions } from "./card-options";
 import { cycleLabel, periodBounds, periodLabel, periodOf } from "./cycles";
 
-export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due" | "activate" | "pick";
+export type DeadlineKind = "bonus" | "offer" | "extra" | "annual_fee" | "payment_due" | "statement_close" | "activate" | "pick";
 export type Urgency = "overdue" | "urgent" | "soon" | "later";
 
 export type Deadline = {
@@ -72,7 +72,10 @@ export function buildDeadlines(
   const push = (d: Omit<Deadline, "daysLeft" | "urgency">) => {
     const daysLeft = diffDays(today, d.date);
     if (daysLeft > horizon) return;
-    out.push({ ...d, daysLeft, urgency: urgencyOf(daysLeft) });
+    let urgency = urgencyOf(daysLeft);
+    // a closing date is information, not something to act on: never flag it as urgent
+    if (d.kind === "statement_close" && urgency === "urgent") urgency = "soon";
+    out.push({ ...d, daysLeft, urgency });
   };
 
   for (const c of active) {
@@ -94,6 +97,12 @@ export function buildDeadlines(
           approx: true,
         });
       }
+    }
+    if (c.status === "active" && c.statement_day) {
+      push({
+        id: `close-${c.id}`, kind: "statement_close", date: nextDayOfMonth(c.statement_day, today), title: "Statement closes",
+        detail: "Purchases after this date go on the following statement.", cardName: c.display_name, userCardId: c.id, approx: false,
+      });
     }
     if (c.status === "active" && c.due_day) {
       push({

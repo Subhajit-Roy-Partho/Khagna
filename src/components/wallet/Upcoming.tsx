@@ -1,7 +1,7 @@
 "use client";
 // "Coming up" building blocks: a row per deadline, the grouped list, and the compact panel on the wallet home.
 import Link from "next/link";
-import { CalendarClock, ChevronRight, Gift, ListChecks, Power, Receipt, Sparkles, Tag, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronRight, Gift, ListChecks, Power, Receipt, Sparkles, Tag, type LucideIcon } from "lucide-react";
 import { groupByUrgency, type Deadline, type DeadlineKind, type Urgency } from "@/lib/deadlines";
 import { fmtDate } from "./wallet-utils";
 
@@ -11,6 +11,7 @@ const KIND: Record<DeadlineKind, { Icon: LucideIcon; label: string }> = {
   extra: { Icon: Sparkles, label: "Extra benefit" },
   annual_fee: { Icon: Receipt, label: "Annual fee" },
   payment_due: { Icon: CalendarClock, label: "Payment due" },
+  statement_close: { Icon: CalendarCheck, label: "Statement closing" },
   activate: { Icon: Power, label: "Activate categories" },
   pick: { Icon: ListChecks, label: "Choose category" },
 };

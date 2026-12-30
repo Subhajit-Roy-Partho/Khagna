@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { CreditCard, ExternalLink, Globe, Phone, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import type { ChoiceSlot } from "@/lib/card-options";
+import { nextDayOfMonth } from "@/lib/deadlines";
 import { formatRate, isConditionalBenefit, rewardLabel } from "@/lib/card-match";
 import { HOLDER_TYPES, type UserBenefit, type WalletCard } from "@/lib/wallet-types";
 import ChoiceEditor from "@/components/wallet/ChoiceEditor";
@@ -100,8 +101,8 @@ export default function OverviewTab({
     ...(card.credit_limit !== null ? [["Credit limit", usd(card.credit_limit)] as [string, string]] : []),
     ...(card.balance !== null ? [["Balance", `${usd(card.balance)}${card.balance_as_of ? ` (as of ${fmtDate(card.balance_as_of)})` : ""}`] as [string, string]] : []),
     ...(card.apr !== null ? [["Purchase APR", `${card.apr}%`] as [string, string]] : []),
-    ...(card.statement_day ? [["Statement", `${ordinal(card.statement_day)} of the month`] as [string, string]] : []),
-    ...(card.due_day ? [["Payment due", `${ordinal(card.due_day)} of the month`] as [string, string]] : []),
+    ...(card.statement_day ? [["Statement closes", `${fmtDate(nextDayOfMonth(card.statement_day, todayISO()))} (the ${ordinal(card.statement_day)} monthly)`] as [string, string]] : []),
+    ...(card.due_day ? [["Payment due", `${fmtDate(nextDayOfMonth(card.due_day, todayISO()))} (the ${ordinal(card.due_day)} monthly)`] as [string, string]] : []),
     ...(card.opened_on ? [["Opened", fmtDate(card.opened_on)] as [string, string]] : []),
   ];
 
