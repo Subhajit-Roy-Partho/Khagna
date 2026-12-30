@@ -6,7 +6,7 @@ import { looksLikeQif, parseQif } from "../txn-qif";
 import { categorizeMerchant } from "../txn-categorize";
 
 export type FileKind = "card" | "account" | "unknown";
-export type ImportFormat = "chase-card" | "chase-checking" | "capitalone-card" | "capitalone-bank" | "csv" | "ofx" | "qif" | "unknown";
+export type ImportFormat = "chase-card" | "chase-checking" | "capitalone-card" | "capitalone-bank" | "usbank" | "amex" | "csv" | "ofx" | "qif" | "unknown";
 
 /** Card rows: purchases positive, payments/refunds negative. Bank rows: money in positive, money out negative. */
 export type NormRow = {
@@ -255,6 +255,49 @@ function capitalOneBank(recs: string[][], at: (n: string) => number): ParsedGrou
   return group({ format: "capitalone-bank", formatName: "Capital One bank account activity", kind: "account", institution: "Capital One", last4, rows, balance: latestBalance(rows, isNewestFirst(rows)), skipped: sk.skipped, reasons: sk.reasons });
 }
 
+/** U.S. Bank cards and accounts share one layout: money out (a purchase) is negative. */
+function usBank(recs: string[][], at: (n: string) => number, fileName: string, asked?: "card" | "account"): ParsedGroup {
+  const sk = skipper();
+  const kind = asked ?? (/credit card/i.test(fileName) ? "card" : "account");
+  const rows: NormRow[] = [];
+  for (const r of recs.slice(1)) {
+    const date = normalizeDate(r[at("date")] ?? "");
+    const amount = parseAmount(r[at("amount")] ?? "");
+    const desc = clean(r[at("name")]);
+    if (!date) { sk.bad("bad date"); continue; }
+    if (!Number.isFinite(amount) || amount === 0) { sk.bad("bad amount"); continue; }
+    if (!desc) { sk.bad("no description"); continue; }
+    if (kind === "card") {
+      const row = cardRow(date, desc, r2(-amount));
+      // cash-back credits are rewards, not refunds of spending
+      if (amount > 0 && /cash-?back/i.test(desc)) row.excluded = 1;
+      rows.push(row);
+    } else rows.push({ date, description: desc, amount: r2(amount), ...bankHints(desc, amount), balance_after: null });
+  }
+  return group({ format: "usbank", formatName: "U.S. Bank activity", kind, institution: "U.S. Bank", last4: last4FromName(fileName), rows, skipped: sk.skipped, reasons: sk.reasons });
+}
+
+/** American Express cards: Date, Description, Amount (optionally more columns); a charge is positive. */
+function amex(recs: string[][], at: (n: string) => number): ParsedGroup {
+  const sk = skipper();
+  const rows: NormRow[] = [];
+  for (const r of recs.slice(1)) {
+    const date = normalizeDate(r[at("date")] ?? "");
+    const amount = parseAmount(r[at("amount")] ?? "");
+    const desc = clean(r[at("description")]);
+    if (!date) { sk.bad("bad date"); continue; }
+    if (!Number.isFinite(amount) || amount === 0) { sk.bad("bad amount"); continue; }
+    if (!desc) { sk.bad("no description"); continue; }
+    rows.push(cardRow(date, desc, r2(amount)));
+  }
+  return group({ format: "amex", formatName: "American Express activity", kind: "card", institution: "American Express", rows, skipped: sk.skipped, reasons: sk.reasons });
+}
+
+/** The three columns alone are too common to claim: ask for Amex's payment wording or its name on the file. */
+function looksAmex(recs: string[][], at: (n: string) => number, fileName: string) {
+  return /amex|american.?express/i.test(fileName) || recs.slice(1).some((r) => /^(mobile|online|electronic) payment - thank you/i.test((r[at("description")] ?? "").trim()) && parseAmount(r[at("amount")] ?? "") < 0);
+}
+
 function genericCsv(text: string, fileName: string, opts: DetectOptions): ParsedGroup[] {
   const a = analyzeCsv(text);
   if (!a.rows.length) return [];
@@ -361,6 +404,8 @@ export function detectFile(fileName: string, content: string, opts: DetectOption
     else if (!opts.mapping && all("details", "posting date", "description", "amount", "type")) groups = [chaseChecking(recs, at)];
     else if (!opts.mapping && all("transaction date", "card no", "description", "debit", "credit")) groups = capitalOneCard(recs, at);
     else if (!opts.mapping && all("account number", "transaction description", "transaction date", "transaction type", "transaction amount")) groups = [capitalOneBank(recs, at)];
+    else if (!opts.mapping && all("date", "transaction", "name", "memo", "amount")) groups = [usBank(recs, at, fileName, opts.kind)];
+    else if (!opts.mapping && all("date", "description", "amount") && looksAmex(recs, at, fileName)) groups = [amex(recs, at)];
     else groups = genericCsv(text, fileName, opts);
   }
   if (typeof groups === "string") return { ok: false, error: groups };

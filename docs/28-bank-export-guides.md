@@ -44,6 +44,19 @@ Columns:
 - Bank: `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance`
   (amounts have no sign; *Debit* is money out, *Credit* money in)
 
+## American Express (checked 2026-12-30)
+
+1. Sign in, pick a card, open **Statements & Activity**.
+2. Choose the date range (*Custom Date Range* or a year), then **Download** and *CSV*.
+3. The file is always `activity.csv` and names no card. Columns: `Date,Description,Amount`; a charge is positive.
+
+## U.S. Bank (checked 2026-12-30)
+
+1. Sign in and open the account.
+2. Press the download icon above **Transactions**, set the dates, *Spreadsheet (CSV)*, **Download**.
+3. File `<account type> - <last4>_<from>_<to>.csv`. Columns: `"Date","Transaction","Name","Memo","Amount"`;
+   money out is negative.
+
 ## Other banks
 
 Not yet checked. Do not show step-by-step instructions for a bank until someone has walked through them; show the

@@ -85,6 +85,18 @@ eq([g.kind, g.rows.map((r) => r.amount)], ["account", [-25, 100]], "qif bank");
   eq(b.ok && b.groups[0].rows.map((r) => [r.date, r.amount, r.category]), [["2026-01-19", 5, "income"], ["2026-01-02", -20, "transfer"]], "debit is money out");
 }
 
+// U.S. Bank and American Express (synthetic rows in the real column layouts)
+{
+  const u = detectFile("Credit Card - 4444_01-01-2026_02-01-2026.csv", '"Date","Transaction","Name","Memo","Amount"\n"2026-01-03","DEBIT","SAMPLE SHOP","x","-10.00"\n"2026-01-02","CREDIT","INTERNET PAYMENT THANK YOU","x","40.00"\n"2026-01-01","CREDIT","Cash-back deal \'Grocery\'","x","2.00"\n');
+  eq(u.ok && [u.groups[0].format, u.groups[0].kind, u.groups[0].last4], ["usbank", "card", "4444"], "us bank card");
+  eq(u.ok && u.groups[0].rows.map((r) => [r.amount, r.kind, r.excluded ?? 0]), [[10, "purchase", 0], [-40, "payment", 1], [-2, "refund", 1]], "us bank signs, payment, cash back");
+  const x = detectFile("activity.csv", "Date,Description,Amount\n01/03/2026,SAMPLE SHOP,10.00\n01/02/2026,MOBILE PAYMENT - THANK YOU,-10.00\n");
+  eq(x.ok && [x.groups[0].format, x.groups[0].kind, x.groups[0].needsMapping], ["amex", "card", false], "amex by payment wording");
+  eq(x.ok && x.groups[0].rows.map((r) => [r.amount, r.kind]), [[10, "purchase"], [-10, "payment"]], "amex signs");
+  const g = detectFile("plain.csv", "Date,Description,Amount\n01/03/2026,SAMPLE SHOP,-10.00\n");
+  eq(g.ok && g.groups[0].format !== "amex", true, "three columns alone are not amex");
+}
+
 eq(detectFile("a.pdf", "%PDF-1.7 ...").ok, false, "pdf refused");
 eq(detectFile("a.csv", "").ok, false, "empty refused");
 eq(detectFile("a.csv", "just one line").ok, false, "no rows refused");
