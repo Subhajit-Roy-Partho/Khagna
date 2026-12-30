@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import {
+import { Gift,
   AlertTriangle, BarChart3, ChevronRight, ClipboardList, CreditCard, Download, FileSpreadsheet, ListChecks, Plus, Search, Smartphone, Trash2, Upload, Wallet,
   ScanText, Landmark,
 } from "lucide-react";
@@ -302,6 +302,14 @@ function WalletView() {
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-ink">Scan a page or screenshot</span>
               <span className="block text-[13px] text-ink-mute">Paste a bank page or add a screenshot; review and save.</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
+          </Link>
+          <Link href="/wallet/offers" data-testid="offers-link" className="surface surface-hover flex min-h-[72px] items-center gap-3 p-3.5">
+            <span className="icon-tile shrink-0" aria-hidden><Gift size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Offers</span>
+              <span className="block text-[13px] text-ink-mute">Shopping offers and credits on your cards, and ones shared by others.</span>
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-mute" aria-hidden />
           </Link>

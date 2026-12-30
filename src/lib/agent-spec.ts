@@ -33,6 +33,7 @@ export const AGENT_ENDPOINTS: SpecEndpoint[] = [
   { method: "GET", path: "/api/wallet/labels", scope: "wallet:read", readOnly: true, summary: "Transaction labels with usage counts." },
   { method: "GET", path: "/api/wallet/rules", scope: "wallet:read", readOnly: true, summary: "Auto-label rules." },
   { method: "GET", path: "/api/wallet/analysis", scope: "wallet:read", readOnly: true, query: { from: "YYYY-MM-DD", to: "YYYY-MM-DD", card: "wallet card id", label: "label", excluded: "0 | 1 | all" }, summary: "Spending analysis: totals, monthly trend, categories, merchants, subscriptions, caps, anomalies, fees vs rewards." },
+  { method: "GET", path: "/api/wallet/offers", scope: "wallet:read", readOnly: true, summary: "Offers and credits across all wallet cards, with the card name." },
   { method: "GET", path: "/api/wallet/[id]/offers", scope: "wallet:read", readOnly: true, summary: "Offers and credits on a wallet card." },
   { method: "GET", path: "/api/wallet/[id]/transactions", scope: "wallet:read", readOnly: true, query: { from: "YYYY-MM-DD", to: "YYYY-MM-DD", q: "text", limit: "1-500", offset: "number" }, summary: "Transactions of a wallet card." },
   { method: "GET", path: "/api/wallet/[id]/choices", scope: "wallet:read", readOnly: true, summary: "The holder's pick history for a card: which category was picked in each month / quarter (kept after picks expire, for year-over-year comparison)." },
